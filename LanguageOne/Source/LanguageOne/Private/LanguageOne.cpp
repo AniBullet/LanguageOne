@@ -5,6 +5,7 @@
 #include "LanguageOneCommands.h"
 #include "LanguageOneSettings.h"
 #include "LanguageOneCompatibility.h"
+#include "LanguageOneText.h"
 #include "CommentTranslator.h"
 #include "AssetTranslator.h"
 #include "AssetTranslatorUI.h"
@@ -315,12 +316,12 @@ void FLanguageOneModule::RegisterContentBrowserExtensions()
 
 void FLanguageOneModule::OnExtendContentBrowserAssetSelectionMenu(FMenuBuilder& MenuBuilder, TArray<FAssetData> SelectedAssets)
 {
-	MenuBuilder.BeginSection("LanguageOneAssetActions", FText::FromString(TEXT("LanguageOne 翻译 | Translation")));
+	MenuBuilder.BeginSection("LanguageOneAssetActions", LanguageOneText::PickText(TEXT("LanguageOne 翻译 | LanguageOne Translation")));
 	{
 		// 添加资产翻译菜单项
 		MenuBuilder.AddMenuEntry(
-			FText::FromString(TEXT("资产翻译 | Asset Translation")),
-			FText::FromString(TEXT("打开资产翻译窗口，可选择翻译或还原\nOpen asset translation window, choose to translate or restore\n\n支持/Supported:\nString Table, Data Table, Widget Blueprint, Blueprint, Material, Texture")),
+			LanguageOneText::PickText(TEXT("资产翻译 | Asset Translation")),
+			LanguageOneText::PickText(TEXT("打开资产翻译窗口，可选择翻译或还原 | Open the asset translation window to translate or restore\n\n支持： | Supported:\nString Table, Data Table, Widget Blueprint, Blueprint, Material, Texture")),
 			FSlateIcon(FLanguageOneStyle::GetStyleSetName(), "LanguageOne.TranslateCommentAction"),
 			FUIAction(
 				FExecuteAction::CreateLambda([SelectedAssets]()
@@ -362,7 +363,7 @@ void FLanguageOneModule::TranslateCurrentAsset()
 	{
 		UE_LOG(LogTemp, Warning, TEXT("No assets currently being edited"));
 		
-		FNotificationInfo Info(FText::FromString(TEXT("没有打开的资产 | No assets are currently open")));
+		FNotificationInfo Info(LanguageOneText::PickText(TEXT("没有打开的资产 | No assets are currently open")));
 		Info.ExpireDuration = 3.0f;
 		FSlateNotificationManager::Get().AddNotification(Info);
 		return;
@@ -429,8 +430,8 @@ void FLanguageOneModule::SwitchLanguage()
 	// 检查 A 和 B 是否相同
 	if (LanguageACode == LanguageBCode)
 	{
-		FNotificationInfo Info(FText::FromString(
-			FString::Printf(TEXT("⚠️ 语言A和语言B相同！\nLanguage A and B are the same!\n\n请在设置中修改\nPlease change in settings"))
+		FNotificationInfo Info(LanguageOneText::PickText(
+			TEXT("⚠️ 语言 A 和语言 B 相同！ | ⚠️ Language A and B are the same!\n请在设置中修改 | Please change one of them in the settings")
 		));
 		Info.ExpireDuration = 5.0f;
 		Info.bUseSuccessFailIcons = true;
@@ -859,7 +860,7 @@ void FLanguageOneModule::TranslateSelectedNodes()
 					}),
 					FOnTranslationError::CreateLambda([IndexCapture](const FString& ErrorMessage)
 					{
-						FNotificationInfo Info(FText::FromString(FString::Printf(TEXT("翻译失败 | Translation failed: %s"), *ErrorMessage)));
+						FNotificationInfo Info(FText::FromString(LanguageOneText::Pick(TEXT("翻译失败： | Translation failed: ")) + LanguageOneText::Pick(ErrorMessage)));
 						Info.ExpireDuration = 5.0f;
 						FSlateNotificationManager::Get().AddNotification(Info);
 
