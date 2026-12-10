@@ -79,7 +79,7 @@ private:
 	static void PerformToggleDisplayMode(const TArray<FAssetData>& TranslatableAssets);
 
 	/** 辅助函数: 翻译单个文本并应用格式 */
-	static void TranslateSingleText(const FString& SourceText, TFunction<void(const FString&)> OnSuccess, TFunction<void()> OnError);
+	static void TranslateSingleText(const FString& Where, const FString& SourceText, TFunction<void(const FString&)> OnSuccess, TFunction<void()> OnError);
 	
 	/** 显示翻译进度通知 */
 	static void ShowTranslationProgress(int32 Current, int32 Total, const FString& AssetName);

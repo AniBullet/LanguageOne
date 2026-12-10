@@ -15,6 +15,26 @@ DECLARE_DELEGATE_TwoParams(FOnFreeServiceError, const FString& /*ErrorMessage*/,
 /** 自动切换到另一个免费服务时广播，参数为服务名 */
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnFreeServiceSwitched, const FString&);
 
+enum class ETranslationEntryState : uint8
+{
+	Waiting,
+	Translated,
+	Failed,
+	Restored,
+};
+
+/** One text an operation touched: a translation request, or a text restored to its original. */
+struct FTranslationEntry
+{
+	/** Where the text lives in the asset, e.g. "Row.Field" or a String Table key. May be empty. */
+	FString Where;
+	/** The text sent for translation, or the original a text was restored to. */
+	FString Source;
+	/** The translation, or why it failed ("中文 | English"). */
+	FString Result;
+	ETranslationEntryState State = ETranslationEntryState::Waiting;
+};
+
 /** Results of the translation requests sent while a tally was active. Read on the game thread. */
 struct FTranslationTally
 {
@@ -22,8 +42,15 @@ struct FTranslationTally
 	int32 Succeeded = 0;
 	int32 Failed = 0;
 	FString LastError;
+	TArray<FTranslationEntry> Entries;
+	/** Location for the next TranslateText call, set by FScopedTranslationTally::SetNextLocation. */
+	FString NextWhere;
 
 	bool IsWaiting() const { return Succeeded + Failed < Sent; }
+	int32 NumRestored() const
+	{
+		return Entries.FilterByPredicate([](const FTranslationEntry& Entry) { return Entry.State == ETranslationEntryState::Restored; }).Num();
+	}
 };
 
 /** Every TranslateText call made while this is alive reports its result to Tally, even when the answer arrives later. */
@@ -32,6 +59,16 @@ class LANGUAGEONE_API FScopedTranslationTally
 public:
 	explicit FScopedTranslationTally(const TSharedPtr<FTranslationTally>& Tally);
 	~FScopedTranslationTally();
+
+	/** Names where the text of the next TranslateText call lives. Does nothing without an active tally. */
+	static void SetNextLocation(const FString& Where);
+	/** Records a text restored to its original. Does nothing without an active tally. */
+	static void NoteRestored(const FString& Where, const FString& Original);
+	/**
+	 * Called from inside a completion callback whose translation could not be written, e.g. because the row is gone.
+	 * Turns that reply into a failure with Reason ("中文 | English").
+	 */
+	static void MarkReplyNotWritten(const FString& Reason);
 
 private:
 	TSharedPtr<FTranslationTally> Previous;

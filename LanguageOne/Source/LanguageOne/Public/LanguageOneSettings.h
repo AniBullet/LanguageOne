@@ -50,7 +50,8 @@ enum class EEditorLanguage : uint8
 /**
  * LanguageOne 插件设置
  */
-UCLASS(config = EditorPerProjectUserSettings, defaultconfig)
+// No defaultconfig: settings, API keys included, stay in each user's Saved/Config instead of the project's Config folder.
+UCLASS(config = EditorPerProjectUserSettings)
 class LANGUAGEONE_API ULanguageOneSettings : public UObject
 {
 	GENERATED_BODY()

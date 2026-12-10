@@ -90,6 +90,15 @@ namespace LanguageOneStringTableHelper
 		}
 	}
 	
+	// 删除 StringTable 条目的一条元数据（设成空值会留下这个键）
+	inline void RemoveStringTableEntryMetaData(UStringTable* StringTable, const FString& Key, const FName& MetaDataId)
+	{
+		if (StringTable)
+		{
+			StringTable->GetMutableStringTable()->RemoveMetaData(FTextKey(Key), MetaDataId);
+		}
+	}
+
 	// 获取 StringTable 条目的元数据
 	inline FString GetStringTableEntryMetaData(const FStringTableConstRef& StringTableData, const FString& Key, const FName& MetaDataId)
 	{

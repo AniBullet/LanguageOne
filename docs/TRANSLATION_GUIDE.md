@@ -50,17 +50,22 @@ Translate text content in various UE assets.
 - The panel is a dockable tab. You can also drag assets from the Content Browser into the list, or use "Add" at the top left to add the current selection
 
 **What the panel shows:**
-- **Summary bar**: progress of the current operation (counted in text entries returned), target language and translation service, and Done / Failed / Unsupported filters
-- **Asset list**: status, name and this run's result for each asset (e.g. "12 translated, 1 failed"), with the failure reason in the tooltip; double-click opens the asset, right-click shows it in the Content Browser or removes it from the list
-- **Banner**: after an operation, reminds you the assets are not saved yet and offers to save them; shows the last failure reason if anything failed
+- **How to translate**: pick the target language and the translation service right in the panel; free services can fall back automatically. These are the plugin settings themselves. If the service needs a key that is not filled in yet, the panel says so and Translate is disabled
+- **Status bar**: the result of the current operation (progress while translating, counted in text entries returned), and Succeeded / Failed / Unsupported filters that stay on after an operation
+- **Asset list**: status, name, type and this run's result for each asset; double-click opens the asset, right-click shows it in the Content Browser or removes it, Delete removes it too
+- **Entries**: select an asset to list each of its texts below: where it is (e.g. `Row.Field`), the original, and the translation or why it failed, optionally failed only; right-click to copy. The splitter can be dragged
+- **Banner**: why everything failed; a reminder with a save button when assets are changed but not saved; how many are still unsaved when saving did not finish
 
 **Available Operations:**
 
 | Button | Function |
 |--------|----------|
 | **Translate N assets** | Translates every supported asset again from the original; existing translations are replaced |
+| **Retranslate Failed (n)** | Shown when some assets had failures: translates those assets again, all of their text |
 | **Restore** | Removes the translation and restores the original; untranslated text is left alone and no requests are sent |
 | **More → Clear Original…** | Keeps the translation only and deletes the original (cannot be undone; asks first) |
+
+A translation cannot be cancelled once started: all requests are sent when you click Translate.
 
 > The plugin cannot reliably tell whether a piece of text was translated before, so Translate skips nothing: it always translates again from the original.
 

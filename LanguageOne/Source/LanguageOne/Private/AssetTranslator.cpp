@@ -500,7 +500,7 @@ void FAssetTranslator::TranslateStringTableEntries(UObject* Asset, const TArray<
 	// 创建翻译状态追踪
 	struct FStringTableTranslationState
 	{
-		UStringTable* StringTable;
+		TWeakObjectPtr<UStringTable> StringTable;
 		int32 TotalCount;
 		int32 CompletedCount;
 		int32 SuccessCount;
@@ -536,18 +536,19 @@ void FAssetTranslator::TranslateStringTableEntries(UObject* Asset, const TArray<
 		// 还原逻辑：直接将提取出的原文设置回去
 		if (State->bSilent && HasTranslation(SourceText))
 		{
+			FScopedTranslationTally::NoteRestored(Key, StripExistingTranslation(SourceText, MetaOriginalText));
 			// 重新提取原文（确保正确处理隐藏标记）
 			FString RestoredText = StripExistingTranslation(SourceText, MetaOriginalText);
 			
 			// 修改 String Table（使用兼容性辅助函数）
-			State->StringTable->Modify();
-			LanguageOneStringTableHelper::SetStringTableEntry(State->StringTable, Key, RestoredText);
+			State->StringTable.Get()->Modify();
+			LanguageOneStringTableHelper::SetStringTableEntry(State->StringTable.Get(), Key, RestoredText);
 			
 			// 清除元数据中的原文（重要！确保还原后 HasAssetTranslation 返回 false）
-			LanguageOneStringTableHelper::SetStringTableEntryMetaData(State->StringTable, Key, GetOriginalTextMetaDataId(), FString());
+			LanguageOneStringTableHelper::RemoveStringTableEntryMetaData(State->StringTable.Get(), Key, GetOriginalTextMetaDataId());
 			
 			// 刷新 StringTable - 保持实时刷新功能不变！
-			RefreshStringTableEditor(State->StringTable);
+			RefreshStringTableEditor(State->StringTable.Get());
 			
 			State->CompletedCount++;
 			State->SuccessCount++;
@@ -564,12 +565,14 @@ void FAssetTranslator::TranslateStringTableEntries(UObject* Asset, const TArray<
 		}
 
 		// 翻译文本
+		FScopedTranslationTally::SetNextLocation(Key);
 		FCommentTranslator::TranslateText(
 			CleanSourceText,
 			FOnTranslationComplete::CreateLambda([State, Key](const FString& TranslatedText)
 			{
-				if (!State->StringTable)
+				if (!State->StringTable.IsValid())
 				{
+					FScopedTranslationTally::MarkReplyNotWritten(TEXT("资产已经不在了，译文没有写入 | The asset is gone; the translation was not written"));
 					return;
 				}
 				
@@ -577,14 +580,14 @@ void FAssetTranslator::TranslateStringTableEntries(UObject* Asset, const TArray<
 				const FString NewText = GetDefault<ULanguageOneSettings>()->FormatBilingual(OriginalText, TranslatedText);
 				
 				// 同时将原文保存到元数据中（用于还原和清除操作）
-				LanguageOneStringTableHelper::SetStringTableEntryMetaData(State->StringTable, Key, GetOriginalTextMetaDataId(), OriginalText);
+				LanguageOneStringTableHelper::SetStringTableEntryMetaData(State->StringTable.Get(), Key, GetOriginalTextMetaDataId(), OriginalText);
 
 			// 修改 String Table（使用兼容性辅助函数）
-			State->StringTable->Modify();
-			LanguageOneStringTableHelper::SetStringTableEntry(State->StringTable, Key, NewText);
+			State->StringTable.Get()->Modify();
+			LanguageOneStringTableHelper::SetStringTableEntry(State->StringTable.Get(), Key, NewText);
 			
 			// 刷新 StringTable - 使用安全的刷新方法（不传 Key，避免改变选中项）
-			RefreshStringTableEditor(State->StringTable);
+			RefreshStringTableEditor(State->StringTable.Get());
 				
 				State->CompletedCount++;
 				State->SuccessCount++;
@@ -668,6 +671,7 @@ void FAssetTranslator::TranslateDataTable(UObject* Asset, bool bSilent)
 					// 如果是在编辑器中触发（静默模式），且已经有翻译内容，则认为是执行“还原”操作
 					if (bSilent && HasTranslation(SourceText))
 					{
+						FScopedTranslationTally::NoteRestored(RowName.ToString() + TEXT(".") + TextProperty->GetName(), CleanSourceText);
 						// 还原
 						DataTable->Modify();
 						*TextValue = FText::FromString(CleanSourceText);
@@ -682,6 +686,7 @@ void FAssetTranslator::TranslateDataTable(UObject* Asset, bool bSilent)
 					}
 
 					TranslatedFieldCount++;
+					FScopedTranslationTally::SetNextLocation(RowName.ToString() + TEXT(".") + TextProperty->GetName());
 					// 翻译文本
 					FCommentTranslator::TranslateText(
 						CleanSourceText,
@@ -692,6 +697,9 @@ void FAssetTranslator::TranslateDataTable(UObject* Asset, bool bSilent)
 							uint8* Row = (Table && Table->GetRowStruct() == RowStruct) ? Table->FindRowUnchecked(RowName) : nullptr;
 							if (!Row)
 							{
+								FScopedTranslationTally::MarkReplyNotWritten(Table
+									? TEXT("这一行已经不存在，译文没有写入 | The row no longer exists; the translation was not written")
+									: TEXT("资产已经不在了，译文没有写入 | The asset is gone; the translation was not written"));
 								return;
 							}
 							const FString NewText = GetDefault<ULanguageOneSettings>()->FormatBilingual(CleanSourceText, TranslatedText);
@@ -731,6 +739,7 @@ void FAssetTranslator::TranslateDataTable(UObject* Asset, bool bSilent)
 						// 如果是在编辑器中触发（静默模式），且已经有翻译内容，则认为是执行“还原”操作
 						if (bSilent && HasTranslation(SourceText))
 						{
+							FScopedTranslationTally::NoteRestored(RowName.ToString() + TEXT(".") + StrProperty->GetName(), CleanSourceText);
 							// 还原
 							DataTable->Modify();
 							*StrValue = CleanSourceText;
@@ -745,6 +754,7 @@ void FAssetTranslator::TranslateDataTable(UObject* Asset, bool bSilent)
 						}
 
 						TranslatedFieldCount++;
+						FScopedTranslationTally::SetNextLocation(RowName.ToString() + TEXT(".") + StrProperty->GetName());
 						// 翻译文本
 						FCommentTranslator::TranslateText(
 							CleanSourceText,
@@ -754,6 +764,9 @@ void FAssetTranslator::TranslateDataTable(UObject* Asset, bool bSilent)
 								uint8* Row = (Table && Table->GetRowStruct() == RowStruct) ? Table->FindRowUnchecked(RowName) : nullptr;
 								if (!Row)
 								{
+									FScopedTranslationTally::MarkReplyNotWritten(Table
+										? TEXT("这一行已经不存在，译文没有写入 | The row no longer exists; the translation was not written")
+										: TEXT("资产已经不在了，译文没有写入 | The asset is gone; the translation was not written"));
 									return;
 								}
 								const FString NewText = GetDefault<ULanguageOneSettings>()->FormatBilingual(CleanSourceText, TranslatedText);
@@ -786,6 +799,23 @@ void FAssetTranslator::TranslateDataTable(UObject* Asset, bool bSilent)
 	}
 }
 
+namespace
+{
+	const TCHAR* const AssetGoneReason = TEXT("资产已经不在了，译文没有写入 | The asset is gone; the translation was not written");
+
+	FBPVariableDescription* FindBlueprintVariable(UBlueprint* Blueprint, FName VarName)
+	{
+		return Blueprint ? Blueprint->NewVariables.FindByPredicate([VarName](const FBPVariableDescription& Variable) { return Variable.VarName == VarName; }) : nullptr;
+	}
+
+	/** Marks the blueprint changed, so saving picks it up. */
+	void MarkTranslatedBlueprintModified(UBlueprint* Blueprint)
+	{
+		Blueprint->Modify();
+		FBlueprintEditorUtils::MarkBlueprintAsModified(Blueprint);
+	}
+}
+
 void FAssetTranslator::TranslateWidgetBlueprint(UObject* Asset, bool bSilent)
 {
 	UBlueprint* Blueprint = Cast<UBlueprint>(Asset);
@@ -804,131 +834,71 @@ void FAssetTranslator::TranslateWidgetBlueprint(UObject* Asset, bool bSilent)
 		return;
 	}
 
-	UWidgetTree* WidgetTree = DefaultWidget->WidgetTree;
 	TArray<UWidget*> AllWidgets;
-	WidgetTree->GetAllWidgets(AllWidgets);
+	DefaultWidget->WidgetTree->GetAllWidgets(AllWidgets);
 
-	int32 TranslatedWidgetCount = 0;
+	const TWeakObjectPtr<UBlueprint> WeakBlueprint(Blueprint);
+	bool bRestoredAny = false;
+
+	// Restores one widget text, or translates it and writes the result back if the widget and blueprint still exist.
+	auto HandleText = [&](UWidget* Widget, const FText& Current, TFunction<void(UWidget*, const FText&)> SetText)
+	{
+		const FString Text = Current.ToString();
+		if (Text.IsEmpty())
+		{
+			return;
+		}
+		if (bSilent && HasTranslation(Text))
+		{
+			const FString CleanText = StripExistingTranslation(Text);
+			FScopedTranslationTally::NoteRestored(Widget->GetName(), CleanText);
+			SetText(Widget, FText::FromString(CleanText));
+			bRestoredAny = true;
+			return;
+		}
+		TranslateSingleText(
+			Widget->GetName(),
+			Text,
+			[WeakWidget = TWeakObjectPtr<UWidget>(Widget), WeakBlueprint, SetText](const FString& TranslatedText)
+			{
+				UWidget* Target = WeakWidget.Get();
+				UBlueprint* Owner = WeakBlueprint.Get();
+				if (!Target || !Owner)
+				{
+					FScopedTranslationTally::MarkReplyNotWritten(AssetGoneReason);
+					return;
+				}
+				SetText(Target, FText::FromString(TranslatedText));
+				MarkTranslatedBlueprintModified(Owner);
+				UE_LOG(LogTemp, Log, TEXT("Translated widget text: %s"), *Target->GetName());
+			},
+			[]() {}
+		);
+	};
 
 	for (UWidget* Widget : AllWidgets)
 	{
-		if (!Widget)
-		{
-			continue;
-		}
-
-		// Text Block
 		if (UTextBlock* TextBlock = Cast<UTextBlock>(Widget))
 		{
-			FText SourceText = TextBlock->GetText();
-			if (!SourceText.IsEmpty())
-			{
-				// 如果是在编辑器中触发（静默模式），且已经有翻译内容，则认为是执行“还原”操作
-				if (bSilent && HasTranslation(SourceText.ToString()))
-				{
-					FString CleanText = StripExistingTranslation(SourceText.ToString());
-					TextBlock->SetText(FText::FromString(CleanText));
-					TranslatedWidgetCount++;
-					continue;
-				}
-
-				TranslateSingleText(
-					SourceText.ToString(),
-					[TextBlock, &TranslatedWidgetCount](const FString& TranslatedText)
-					{
-						TextBlock->SetText(FText::FromString(TranslatedText));
-						TranslatedWidgetCount++;
-						UE_LOG(LogTemp, Log, TEXT("Translated TextBlock: %s"), *TextBlock->GetName());
-					},
-					[]()
-					{
-						UE_LOG(LogTemp, Warning, TEXT("Failed to translate TextBlock"));
-					}
-				);
-			}
+			HandleText(TextBlock, TextBlock->GetText(), [](UWidget* Target, const FText& Text) { CastChecked<UTextBlock>(Target)->SetText(Text); });
 		}
-		// Editable Text
 		else if (UEditableText* EditableText = Cast<UEditableText>(Widget))
 		{
-			FText HintText = LanguageOneUMGHelper::GetEditableTextHintText(EditableText);
-			if (!HintText.IsEmpty())
-			{
-				if (bSilent && HasTranslation(HintText.ToString()))
-				{
-					FString CleanText = StripExistingTranslation(HintText.ToString());
-					EditableText->SetHintText(FText::FromString(CleanText));
-					TranslatedWidgetCount++;
-					continue;
-				}
-
-				TranslateSingleText(
-					HintText.ToString(),
-					[EditableText, &TranslatedWidgetCount](const FString& TranslatedText)
-					{
-						EditableText->SetHintText(FText::FromString(TranslatedText));
-						TranslatedWidgetCount++;
-					},
-					[]() {}
-				);
-			}
+			HandleText(EditableText, LanguageOneUMGHelper::GetEditableTextHintText(EditableText), [](UWidget* Target, const FText& Text) { CastChecked<UEditableText>(Target)->SetHintText(Text); });
 		}
-		// Editable Text Box
 		else if (UEditableTextBox* EditableTextBox = Cast<UEditableTextBox>(Widget))
 		{
-			FText HintText = LanguageOneUMGHelper::GetEditableTextBoxHintText(EditableTextBox);
-			if (!HintText.IsEmpty())
-			{
-				if (bSilent && HasTranslation(HintText.ToString()))
-				{
-					FString CleanText = StripExistingTranslation(HintText.ToString());
-					EditableTextBox->SetHintText(FText::FromString(CleanText));
-					TranslatedWidgetCount++;
-					continue;
-				}
-
-				TranslateSingleText(
-					HintText.ToString(),
-					[EditableTextBox, &TranslatedWidgetCount](const FString& TranslatedText)
-					{
-						EditableTextBox->SetHintText(FText::FromString(TranslatedText));
-						TranslatedWidgetCount++;
-					},
-					[]() {}
-				);
-			}
+			HandleText(EditableTextBox, LanguageOneUMGHelper::GetEditableTextBoxHintText(EditableTextBox), [](UWidget* Target, const FText& Text) { CastChecked<UEditableTextBox>(Target)->SetHintText(Text); });
 		}
-		// Rich Text Block
 		else if (URichTextBlock* RichTextBlock = Cast<URichTextBlock>(Widget))
 		{
-			FText SourceText = RichTextBlock->GetText();
-			if (!SourceText.IsEmpty())
-			{
-				if (bSilent && HasTranslation(SourceText.ToString()))
-				{
-					FString CleanText = StripExistingTranslation(SourceText.ToString());
-					RichTextBlock->SetText(FText::FromString(CleanText));
-					TranslatedWidgetCount++;
-					continue;
-				}
-
-				TranslateSingleText(
-					SourceText.ToString(),
-					[RichTextBlock, &TranslatedWidgetCount](const FString& TranslatedText)
-					{
-						RichTextBlock->SetText(FText::FromString(TranslatedText));
-						TranslatedWidgetCount++;
-					},
-					[]() {}
-				);
-			}
+			HandleText(RichTextBlock, RichTextBlock->GetText(), [](UWidget* Target, const FText& Text) { CastChecked<URichTextBlock>(Target)->SetText(Text); });
 		}
 	}
 
-	if (TranslatedWidgetCount > 0)
+	if (bRestoredAny)
 	{
-		Blueprint->Modify();
-		FBlueprintEditorUtils::MarkBlueprintAsModified(Blueprint);
-		UE_LOG(LogTemp, Log, TEXT("Translated %d widgets in Widget Blueprint: %s"), TranslatedWidgetCount, *Blueprint->GetName());
+		MarkTranslatedBlueprintModified(Blueprint);
 	}
 }
 
@@ -942,62 +912,83 @@ void FAssetTranslator::TranslateBlueprint(UObject* Asset, bool bSilent)
 
 	UE_LOG(LogTemp, Log, TEXT("Translating Blueprint: %s"), *Blueprint->GetName());
 
-	int32 TranslatedItemCount = 0;
+	const TWeakObjectPtr<UBlueprint> WeakBlueprint(Blueprint);
+	bool bRestoredAny = false;
 
 	// 翻译变量描述
 	// 注意：某些蓝图类型（如 ControlRig）可能有特殊的变量结构，需要安全检查
 	for (FBPVariableDescription& Variable : Blueprint->NewVariables)
 	{
-		// 安全检查：确保变量有效
 		if (Variable.VarName.IsNone())
 		{
 			continue;
 		}
-		
+		const FName VarName = Variable.VarName;
+
 		// 翻译 Tooltip（使用兼容性辅助函数）
-		FString TooltipValue = LanguageOneBlueprintHelper::GetVariableTooltip(Variable);
+		const FString TooltipValue = LanguageOneBlueprintHelper::GetVariableTooltip(Variable);
 		if (!TooltipValue.IsEmpty())
 		{
 			if (bSilent && HasTranslation(TooltipValue))
 			{
-				FString CleanText = StripExistingTranslation(TooltipValue);
+				const FString CleanText = StripExistingTranslation(TooltipValue);
+				FScopedTranslationTally::NoteRestored(VarName.ToString(), CleanText);
 				LanguageOneBlueprintHelper::SetVariableTooltip(Variable, CleanText);
-				TranslatedItemCount++;
-				continue;
+				bRestoredAny = true;
 			}
-
-			TranslateSingleText(
-				TooltipValue,
-				[&Variable, &TranslatedItemCount](const FString& TranslatedText)
-				{
-					LanguageOneBlueprintHelper::SetVariableTooltip(Variable, TranslatedText);
-					TranslatedItemCount++;
-					UE_LOG(LogTemp, Log, TEXT("Translated variable tooltip: %s"), *Variable.VarName.ToString());
-				},
-				[]() {}
-			);
+			else
+			{
+				TranslateSingleText(
+					VarName.ToString(),
+					TooltipValue,
+					[WeakBlueprint, VarName](const FString& TranslatedText)
+					{
+						FBPVariableDescription* Target = FindBlueprintVariable(WeakBlueprint.Get(), VarName);
+						if (!Target)
+						{
+							FScopedTranslationTally::MarkReplyNotWritten(AssetGoneReason);
+							return;
+						}
+						LanguageOneBlueprintHelper::SetVariableTooltip(*Target, TranslatedText);
+						MarkTranslatedBlueprintModified(WeakBlueprint.Get());
+						UE_LOG(LogTemp, Log, TEXT("Translated variable tooltip: %s"), *VarName.ToString());
+					},
+					[]() {}
+				);
+			}
 		}
 
 		// 翻译 Category
-		if (!Variable.Category.IsEmpty())
+		const FString CategoryValue = Variable.Category.ToString();
+		if (!CategoryValue.IsEmpty())
 		{
-			if (bSilent && HasTranslation(Variable.Category.ToString()))
+			const FString Where = VarName.ToString() + TEXT(" · Category");
+			if (bSilent && HasTranslation(CategoryValue))
 			{
-				FString CleanText = StripExistingTranslation(Variable.Category.ToString());
+				const FString CleanText = StripExistingTranslation(CategoryValue);
+				FScopedTranslationTally::NoteRestored(Where, CleanText);
 				Variable.Category = FText::FromString(CleanText);
-				TranslatedItemCount++;
-				continue;
+				bRestoredAny = true;
 			}
-
-			TranslateSingleText(
-				Variable.Category.ToString(),
-				[&Variable, &TranslatedItemCount](const FString& TranslatedText)
-				{
-					Variable.Category = FText::FromString(TranslatedText);
-					TranslatedItemCount++;
-				},
-				[]() {}
-			);
+			else
+			{
+				TranslateSingleText(
+					Where,
+					CategoryValue,
+					[WeakBlueprint, VarName](const FString& TranslatedText)
+					{
+						FBPVariableDescription* Target = FindBlueprintVariable(WeakBlueprint.Get(), VarName);
+						if (!Target)
+						{
+							FScopedTranslationTally::MarkReplyNotWritten(AssetGoneReason);
+							return;
+						}
+						Target->Category = FText::FromString(TranslatedText);
+						MarkTranslatedBlueprintModified(WeakBlueprint.Get());
+					},
+					[]() {}
+				);
+			}
 		}
 	}
 
@@ -1012,75 +1003,98 @@ void FAssetTranslator::TranslateBlueprint(UObject* Asset, bool bSilent)
 			continue;
 		}
 
-		// 翻译图表中所有节点的注释
 		for (UEdGraphNode* Node : Graph->Nodes)
 		{
-			if (Node && !Node->NodeComment.IsEmpty())
+			if (!Node)
 			{
-				if (bSilent && HasTranslation(Node->NodeComment))
-				{
-					FString CleanText = StripExistingTranslation(Node->NodeComment);
-					Node->Modify();
-					Node->NodeComment = CleanText;
-					TranslatedItemCount++;
-					continue;
-				}
-
-				TranslateSingleText(
-					Node->NodeComment,
-					[Node, &TranslatedItemCount](const FString& TranslatedText)
-					{
-						Node->Modify();
-						Node->NodeComment = TranslatedText;
-						TranslatedItemCount++;
-					},
-					[]() {}
-				);
+				continue;
 			}
 
-			// 翻译函数入口节点的描述
-			if (UK2Node_FunctionEntry* FunctionEntry = Cast<UK2Node_FunctionEntry>(Node))
+			// 节点注释
+			if (!Node->NodeComment.IsEmpty())
 			{
-				FString TooltipStr = FunctionEntry->GetTooltipText().ToString();
-				if (!TooltipStr.IsEmpty())
+				const FString Where = Graph->GetName() + TEXT(" · ") + Node->GetNodeTitle(ENodeTitleType::ListView).ToString();
+				if (bSilent && HasTranslation(Node->NodeComment))
 				{
-					if (bSilent && HasTranslation(TooltipStr))
-					{
-						FString CleanText = StripExistingTranslation(TooltipStr);
-						FunctionEntry->Modify();
-						// 函数的Tooltip存储在MetaData中
-						if (LanguageOneBlueprintMetadataHelper::HasMetaData(FunctionEntry->MetaData, FBlueprintMetadata::MD_Tooltip))
-						{
-							LanguageOneBlueprintMetadataHelper::SetMetaData(FunctionEntry->MetaData, FBlueprintMetadata::MD_Tooltip, CleanText);
-						}
-						TranslatedItemCount++;
-						continue;
-					}
-
+					const FString CleanText = StripExistingTranslation(Node->NodeComment);
+					FScopedTranslationTally::NoteRestored(Where, CleanText);
+					Node->Modify();
+					Node->NodeComment = CleanText;
+					bRestoredAny = true;
+				}
+				else
+				{
 					TranslateSingleText(
-						TooltipStr,
-						[FunctionEntry, &TranslatedItemCount](const FString& TranslatedText)
+						Where,
+						Node->NodeComment,
+						[WeakNode = TWeakObjectPtr<UEdGraphNode>(Node), WeakBlueprint](const FString& TranslatedText)
 						{
-							FunctionEntry->Modify();
-							// 函数的Tooltip存储在MetaData中
-							if (LanguageOneBlueprintMetadataHelper::HasMetaData(FunctionEntry->MetaData, FBlueprintMetadata::MD_Tooltip))
+							UEdGraphNode* Target = WeakNode.Get();
+							if (!Target || !WeakBlueprint.IsValid())
 							{
-								LanguageOneBlueprintMetadataHelper::SetMetaData(FunctionEntry->MetaData, FBlueprintMetadata::MD_Tooltip, TranslatedText);
+								FScopedTranslationTally::MarkReplyNotWritten(AssetGoneReason);
+								return;
 							}
-							TranslatedItemCount++;
+							Target->Modify();
+							Target->NodeComment = TranslatedText;
+							MarkTranslatedBlueprintModified(WeakBlueprint.Get());
 						},
 						[]() {}
 					);
 				}
 			}
+
+			// 函数入口节点的描述（存在 MetaData 里）
+			if (UK2Node_FunctionEntry* FunctionEntry = Cast<UK2Node_FunctionEntry>(Node))
+			{
+				// Only a tooltip stored on the function can be written back; the engine's default text cannot.
+				const bool bHasOwnTooltip = LanguageOneBlueprintMetadataHelper::HasMetaData(FunctionEntry->MetaData, FBlueprintMetadata::MD_Tooltip);
+				const FString TooltipStr = FunctionEntry->GetTooltipText().ToString();
+				if (bHasOwnTooltip && !TooltipStr.IsEmpty())
+				{
+					const FString Where = Graph->GetName() + TEXT(" · Tooltip");
+					if (bSilent && HasTranslation(TooltipStr))
+					{
+						const FString CleanText = StripExistingTranslation(TooltipStr);
+						FScopedTranslationTally::NoteRestored(Where, CleanText);
+						FunctionEntry->Modify();
+						if (LanguageOneBlueprintMetadataHelper::HasMetaData(FunctionEntry->MetaData, FBlueprintMetadata::MD_Tooltip))
+						{
+							LanguageOneBlueprintMetadataHelper::SetMetaData(FunctionEntry->MetaData, FBlueprintMetadata::MD_Tooltip, CleanText);
+						}
+						bRestoredAny = true;
+					}
+					else
+					{
+						TranslateSingleText(
+							Where,
+							TooltipStr,
+							[WeakEntry = TWeakObjectPtr<UK2Node_FunctionEntry>(FunctionEntry), WeakBlueprint](const FString& TranslatedText)
+							{
+								UK2Node_FunctionEntry* Target = WeakEntry.Get();
+								if (!Target || !WeakBlueprint.IsValid())
+								{
+									FScopedTranslationTally::MarkReplyNotWritten(AssetGoneReason);
+									return;
+								}
+								Target->Modify();
+								if (LanguageOneBlueprintMetadataHelper::HasMetaData(Target->MetaData, FBlueprintMetadata::MD_Tooltip))
+								{
+									LanguageOneBlueprintMetadataHelper::SetMetaData(Target->MetaData, FBlueprintMetadata::MD_Tooltip, TranslatedText);
+								}
+								MarkTranslatedBlueprintModified(WeakBlueprint.Get());
+							},
+							[]() {}
+						);
+					}
+				}
+			}
 		}
 	}
 
-	if (TranslatedItemCount > 0)
+	if (bRestoredAny)
 	{
-		Blueprint->Modify();
-		FBlueprintEditorUtils::MarkBlueprintAsModified(Blueprint);
-		UE_LOG(LogTemp, Log, TEXT("Translated %d items in Blueprint: %s"), TranslatedItemCount, *Blueprint->GetName());
+		MarkTranslatedBlueprintModified(Blueprint);
 	}
 }
 
@@ -1120,6 +1134,7 @@ void FAssetTranslator::TranslateAssetMetadata(UObject* Asset, bool bSilent)
 		}
 
 		TranslateSingleText(
+			TEXT("Description"),
 			Description,
 			[Asset](const FString& TranslatedText)
 			{
@@ -1132,7 +1147,7 @@ void FAssetTranslator::TranslateAssetMetadata(UObject* Asset, bool bSilent)
 	}
 }
 
-void FAssetTranslator::TranslateSingleText(const FString& SourceText, TFunction<void(const FString&)> OnSuccess, TFunction<void()> OnError)
+void FAssetTranslator::TranslateSingleText(const FString& Where, const FString& SourceText, TFunction<void(const FString&)> OnSuccess, TFunction<void()> OnError)
 {
 	if (SourceText.IsEmpty() || bRestoreOnly)
 	{
@@ -1142,6 +1157,7 @@ void FAssetTranslator::TranslateSingleText(const FString& SourceText, TFunction<
 	// 提取原文（避免重复翻译）
 	FString CleanSourceText = StripExistingTranslation(SourceText);
 
+	FScopedTranslationTally::SetNextLocation(Where);
 	FCommentTranslator::TranslateText(
 		CleanSourceText,
 		FOnTranslationComplete::CreateLambda([CleanSourceText, OnSuccess](const FString& TranslatedText)
@@ -1486,7 +1502,7 @@ bool FAssetTranslator::ClearOriginalAsset(const FAssetData& AssetData, bool& bOu
 					FString TranslationOnly = ExtractTranslationOnly(CurrentText);
 					LanguageOneStringTableHelper::SetStringTableEntry(StringTable, Key, TranslationOnly);
 					// 清除元数据中的原文
-					LanguageOneStringTableHelper::SetStringTableEntryMetaData(StringTable, Key, GetOriginalTextMetaDataId(), FString());
+					LanguageOneStringTableHelper::RemoveStringTableEntryMetaData(StringTable, Key, GetOriginalTextMetaDataId());
 				}
 			}
 			RefreshStringTableEditor(StringTable);

@@ -654,6 +654,47 @@ namespace
 		static TSharedPtr<FTranslationTally> Tally;
 		return Tally;
 	}
+
+	/** The reply whose completion callback is running, so MarkReplyNotWritten knows which entry it means. */
+	struct FRunningReply
+	{
+		FTranslationTally* Tally = nullptr;
+		int32 Index = INDEX_NONE;
+		FString NotWrittenReason;
+	};
+
+	FRunningReply*& RunningReply()
+	{
+		static FRunningReply* Reply = nullptr;
+		return Reply;
+	}
+}
+
+void FScopedTranslationTally::SetNextLocation(const FString& Where)
+{
+	if (const TSharedPtr<FTranslationTally>& Tally = ActiveTranslationTally())
+	{
+		Tally->NextWhere = Where;
+	}
+}
+
+void FScopedTranslationTally::NoteRestored(const FString& Where, const FString& Original)
+{
+	if (const TSharedPtr<FTranslationTally>& Tally = ActiveTranslationTally())
+	{
+		FTranslationEntry& Entry = Tally->Entries.AddDefaulted_GetRef();
+		Entry.Where = Where;
+		Entry.Source = Original;
+		Entry.State = ETranslationEntryState::Restored;
+	}
+}
+
+void FScopedTranslationTally::MarkReplyNotWritten(const FString& Reason)
+{
+	if (FRunningReply* Reply = RunningReply())
+	{
+		Reply->NotWrittenReason = Reason;
+	}
 }
 
 FScopedTranslationTally::FScopedTranslationTally(const TSharedPtr<FTranslationTally>& Tally)
@@ -672,15 +713,41 @@ void FCommentTranslator::TranslateText(const FString& SourceText, FOnTranslation
 	if (const TSharedPtr<FTranslationTally> Tally = ActiveTranslationTally())
 	{
 		Tally->Sent++;
-		OnComplete = FOnTranslationComplete::CreateLambda([Tally, Inner = OnComplete](const FString& TranslatedText)
+		const int32 Index = Tally->Entries.Num();
+		FTranslationEntry& Entry = Tally->Entries.AddDefaulted_GetRef();
+		Entry.Where = MoveTemp(Tally->NextWhere);
+		Entry.Source = SourceText;
+		Tally->NextWhere.Reset();
+
+		OnComplete = FOnTranslationComplete::CreateLambda([Tally, Index, Inner = OnComplete](const FString& TranslatedText)
 		{
-			Tally->Succeeded++;
+			FRunningReply Reply{ Tally.Get(), Index };
+			FRunningReply* const Outer = RunningReply();
+			RunningReply() = &Reply;
 			Inner.ExecuteIfBound(TranslatedText);
+			RunningReply() = Outer;
+
+			FTranslationEntry& Done = Tally->Entries[Index];
+			if (Reply.NotWrittenReason.IsEmpty())
+			{
+				Tally->Succeeded++;
+				Done.State = ETranslationEntryState::Translated;
+				Done.Result = TranslatedText;
+			}
+			else
+			{
+				Tally->Failed++;
+				Tally->LastError = Reply.NotWrittenReason;
+				Done.State = ETranslationEntryState::Failed;
+				Done.Result = Reply.NotWrittenReason;
+			}
 		});
-		OnError = FOnTranslationError::CreateLambda([Tally, Inner = OnError](const FString& ErrorMessage)
+		OnError = FOnTranslationError::CreateLambda([Tally, Index, Inner = OnError](const FString& ErrorMessage)
 		{
 			Tally->Failed++;
 			Tally->LastError = ErrorMessage;
+			Tally->Entries[Index].State = ETranslationEntryState::Failed;
+			Tally->Entries[Index].Result = ErrorMessage;
 			Inner.ExecuteIfBound(ErrorMessage);
 		});
 	}
