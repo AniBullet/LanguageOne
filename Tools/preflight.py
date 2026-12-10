@@ -114,6 +114,10 @@ def check_source_tree(uplugin):
                 copyright_line = first
             elif first != copyright_line:
                 convention(f"copyright notice differs from the other files: {relative}")
+        # Mistakes a compiler would catch, found here without one. FString::Printf and UE_LOG only take a literal
+        # format: "Printf(bChinese ? TEXT(...) : TEXT(...), ...)" does not compile.
+        for match in re.finditer(r"\bPrintf\((?!\s*TEXT\()|\bUE_LOG\([^,()]+,[^,()]+,(?!\s*TEXT\()", text):
+            fail(f"Printf / UE_LOG need a TEXT(\"...\") literal as their format: {relative}:{text.count(chr(10), 0, match.start()) + 1}")
         if "\t" not in text and path.suffix in (".h", ".cpp") and len(text.splitlines()) > 5:
             notes.append(f"indented with spaces, the rest uses tabs: {relative}")
 
