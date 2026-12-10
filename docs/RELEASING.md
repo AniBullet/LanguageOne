@@ -28,7 +28,7 @@
 
 ## 为什么这样设计
 
-- **zip 文件名不带版本号**（`01_LanguageOne_UE5.1.zip` … `09_LanguageOne_UE5.9.zip`）。Fab 上填的是 `https://github.com/AniBullet/LanguageOne/releases/latest/download/<文件名>`，永远指向标记为 Latest 的 Release。所以改文件名会让 Fab 链接 404，Release 也不能标成 pre-release 或 draft。
+- **zip 文件名不带版本号**（`01_LanguageOne_UE5.1.zip` … `09_LanguageOne_UE5.9.zip`）。Fab 上填的是 `https://github.com/AniBullet/language-one/releases/latest/download/<文件名>`，永远指向标记为 Latest 的 Release。所以改文件名会让 Fab 链接 404，Release 也不能标成 pre-release 或 draft。
 - **推送 main 就会发版，但只发一次**。tag 已存在时工作流直接跳过，所以平时推送不会重复发布。要重新发布同一个版本的内容，就升一个新版本号，不要删 tag 重发。
 - **Fab 可能在审核时就把 zip 拉走存一份**。所以新的 Release 发出后，还要在 Fab 里提交更新，用户拿到的才是新包。
 - **CI 用 `pwsh` 运行 `Package.ps1`**。Windows PowerShell 5.1 会把不带 BOM 的 UTF-8 脚本按系统代码页读取，中文会被读成乱码，导致解析失败。脚本结尾的 `exit 0` 用来覆盖 robocopy 成功时留下的非零退出码。

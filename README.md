@@ -7,12 +7,12 @@
 **虚幻引擎编辑器语言切换与资产翻译工具**<br>
 Unreal Engine Editor Language & Asset Translation Tool
 
-[![Release](https://img.shields.io/github/v/release/AniBullet/LanguageOne?label=release&logo=github)](https://github.com/AniBullet/LanguageOne/releases/latest)
+[![Release](https://img.shields.io/github/v/release/AniBullet/language-one?label=release&logo=github)](https://github.com/AniBullet/language-one/releases/latest)
 [![Fab](https://img.shields.io/badge/Fab-download-0078F2?logo=epicgames)](https://fab.com/s/dc840febb323)
 [![Unreal Engine](https://img.shields.io/badge/Unreal%20Engine-5.1%2B-313131?logo=unrealengine)](https://www.unrealengine.com/)
-[![License](https://img.shields.io/github/license/AniBullet/LanguageOne)](#许可与声明)
+[![License](https://img.shields.io/github/license/AniBullet/language-one)](#许可与声明)
 
-[**Fab 下载**](https://fab.com/s/dc840febb323) | [**GitHub 下载**](https://github.com/AniBullet/LanguageOne/releases/latest) | [**使用指南**](docs/翻译功能使用说明.md) | [**更新日志**](https://github.com/AniBullet/LanguageOne/releases) | [English](#english)
+[**Fab 下载**](https://fab.com/s/dc840febb323) | [**GitHub 下载**](https://github.com/AniBullet/language-one/releases/latest) | [**使用指南**](docs/翻译功能使用说明.md) | [**更新日志**](https://github.com/AniBullet/language-one/releases) | [English](#english)
 
 </div>
 
@@ -31,7 +31,7 @@ Unreal Engine Editor Language & Asset Translation Tool
 
 ## 安装
 
-从 [Fab](https://fab.com/s/dc840febb323) 或 [GitHub Releases](https://github.com/AniBullet/LanguageOne/releases/latest) 下载，启用插件后重启编辑器。
+从 [Fab](https://fab.com/s/dc840febb323) 或 [GitHub Releases](https://github.com/AniBullet/language-one/releases/latest) 下载，启用插件后重启编辑器。
 
 ## 使用
 
@@ -80,11 +80,11 @@ Unreal Engine Editor Language & Asset Translation Tool
 - **快捷键调整**：注释翻译快捷键从 <kbd>Ctrl</kbd> + <kbd>T</kbd> 改为 <kbd>Alt</kbd> + <kbd>E</kbd>，避免冲突
 - **问题修复**：修复蓝图中仅选中部分节点时仍翻译整张图表的问题
 
-完整记录见 [GitHub Releases](https://github.com/AniBullet/LanguageOne/releases)。
+完整记录见 [GitHub Releases](https://github.com/AniBullet/language-one/releases)。
 
 ## 参与贡献
 
-- 问题与建议：提交 [GitHub Issues](https://github.com/AniBullet/LanguageOne/issues)
+- 问题与建议：提交 [GitHub Issues](https://github.com/AniBullet/language-one/issues)
 - 欢迎 Fork 本仓库并发起 Pull Request
 
 ## English
@@ -100,7 +100,7 @@ Switch the Unreal Editor language in one keystroke, and translate blueprint comm
 - **Languages**: Chinese (Simplified / Traditional), English, Japanese, Korean, German, French, Spanish, Russian, Portuguese, Italian
 - **Translation services**: Microsoft Bing (recommended) · Tencent TranSmart · Google Translate · MyMemory · Baidu API · Google API. Free services fall back automatically; the setting can be turned off.
 
-**Install**: download from [Fab](https://fab.com/s/dc840febb323) or [GitHub Releases](https://github.com/AniBullet/LanguageOne/releases/latest), enable the plugin and restart the editor.
+**Install**: download from [Fab](https://fab.com/s/dc840febb323) or [GitHub Releases](https://github.com/AniBullet/language-one/releases/latest), enable the plugin and restart the editor.
 
 **Usage**
 
@@ -122,7 +122,7 @@ Switch the Unreal Editor language in one keystroke, and translate blueprint comm
 - **Shortcut update**: comment translation shortcut changed from <kbd>Ctrl</kbd> + <kbd>T</kbd> to <kbd>Alt</kbd> + <kbd>E</kbd> to avoid conflicts
 - **Bug fix**: translating selected blueprint nodes no longer translates the entire graph
 
-See the [Full Guide](docs/TRANSLATION_GUIDE.md) and [GitHub Releases](https://github.com/AniBullet/LanguageOne/releases) for details.
+See the [Full Guide](docs/TRANSLATION_GUIDE.md) and [GitHub Releases](https://github.com/AniBullet/language-one/releases) for details.
 
 ## 许可与声明
 

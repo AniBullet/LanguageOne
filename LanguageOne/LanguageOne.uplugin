@@ -7,9 +7,9 @@
 	"Category": "Editor",
 	"CreatedBy": "Bullet.S",
 	"CreatedByURL": "https://x.com/aniBulletCom",
-	"DocsURL": "https://github.com/AniBullet/LanguageOne",
+	"DocsURL": "https://github.com/AniBullet/language-one",
 	"MarketplaceURL": "com.epicgames.launcher://ue/Fab/product/40d7e62e-07c6-4690-8bef-bb3bf89b8065",
-	"SupportURL": "https://github.com/AniBullet/LanguageOne/issues",
+	"SupportURL": "https://github.com/AniBullet/language-one/issues",
 	"CanContainContent": false,
 	"Modules": [
 		{

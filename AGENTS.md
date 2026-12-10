@@ -8,7 +8,7 @@ Bumping the version, packaging for Fab, or publishing a GitHub Release: follow `
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `AniBullet/LanguageOne`, managed via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `AniBullet/language-one`, managed via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

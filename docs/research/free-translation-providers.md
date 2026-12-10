@@ -6,7 +6,7 @@
 
 ## 结论
 
-默认免费链保持 [#7](https://github.com/AniBullet/LanguageOne/issues/7) 已定的顺序：
+默认免费链保持 [#7](https://github.com/AniBullet/language-one/issues/7) 已定的顺序：
 
 1. **微软 Bing 网页**（`cn.bing.com/ttranslatev3`）— 国内直连和海外都返回译文，已经替换掉失效的 Edge 授权。
 2. **腾讯交互翻译 TranSmart** — 国内直连约 0.3 秒，海外多个节点也能连上，只要一个随机 `client_key`。
@@ -66,5 +66,5 @@ check-host.net 在 BR/DE/JP/NL/SG/GB/US 对上述网址做的是 GET。POST 接�
 
 ## 和插件的关系
 
-- [#5](https://github.com/AniBullet/LanguageOne/issues/5)：`MicrosoftFree` 已改为 Bing 网页。枚举名不变，旧配置继续有效。UE 5.1–5.8 已编译通过。UE 5.8 里开着代理翻译成功；国内直连在本机用同一接口返回了译文，编辑器里还没关 VPN 复测。
-- [#7](https://github.com/AniBullet/LanguageOne/issues/7)：免费失败时按 Bing → TranSmart → Google 网页 → MyMemory 换线，并加默认开启的开关。付费服务失败只报错并建议改设置。火山、阿里、Yandex、B 站是这条链的后续候选，不在这次范围内。
+- [#5](https://github.com/AniBullet/language-one/issues/5)：`MicrosoftFree` 已改为 Bing 网页。枚举名不变，旧配置继续有效。UE 5.1–5.8 已编译通过。UE 5.8 里开着代理翻译成功；国内直连在本机用同一接口返回了译文，编辑器里还没关 VPN 复测。
+- [#7](https://github.com/AniBullet/language-one/issues/7)：免费失败时按 Bing → TranSmart → Google 网页 → MyMemory 换线，并加默认开启的开关。付费服务失败只报错并建议改设置。火山、阿里、Yandex、B 站是这条链的后续候选，不在这次范围内。

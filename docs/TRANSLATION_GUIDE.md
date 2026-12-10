@@ -364,7 +364,7 @@ When selecting both translated and untranslated assets, clicking "Translate/Togg
 
 <div align="center">
 
-**Issues:** [GitHub Issues](https://github.com/AniBullet/LanguageOne/issues)
+**Issues:** [GitHub Issues](https://github.com/AniBullet/language-one/issues)
 
 **Open Source · Contributions Welcome · Star ⭐**
 
