@@ -15,6 +15,28 @@ DECLARE_DELEGATE_TwoParams(FOnFreeServiceError, const FString& /*ErrorMessage*/,
 /** 自动切换到另一个免费服务时广播，参数为服务名 */
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnFreeServiceSwitched, const FString&);
 
+/** Results of the translation requests sent while a tally was active. Read on the game thread. */
+struct FTranslationTally
+{
+	int32 Sent = 0;
+	int32 Succeeded = 0;
+	int32 Failed = 0;
+	FString LastError;
+
+	bool IsWaiting() const { return Succeeded + Failed < Sent; }
+};
+
+/** Every TranslateText call made while this is alive reports its result to Tally, even when the answer arrives later. */
+class LANGUAGEONE_API FScopedTranslationTally
+{
+public:
+	explicit FScopedTranslationTally(const TSharedPtr<FTranslationTally>& Tally);
+	~FScopedTranslationTally();
+
+private:
+	TSharedPtr<FTranslationTally> Previous;
+};
+
 /**
  * 注释翻译器类
  */

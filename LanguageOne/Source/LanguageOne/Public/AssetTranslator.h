@@ -13,7 +13,6 @@
  * - Data Table: 数据表中的文本字段
  * - Widget Blueprint: UI 控件的文本属性
  * - Blueprint: 变量描述、函数注释等
- * - Material/Texture: 资产描述信息
  */
 class LANGUAGEONE_API FAssetTranslator
 {
@@ -39,6 +38,15 @@ public:
 	/** 获取资产可翻译文本数量 */
 	static int32 GetTranslatableTextCount(const FAssetData& AssetData);
 	
+	/** Translates one asset. Its requests answer later; wrap the call in FScopedTranslationTally to count them. False when the asset cannot be loaded or is not supported. */
+	static bool TranslateAsset(const FAssetData& AssetData, bool bSilent = false);
+
+	/** Restores the translated text of one asset. False when the asset cannot be loaded or is not supported. */
+	static bool RestoreAsset(const FAssetData& AssetData);
+
+	/** Keeps only the translation in one asset. bOutTypeHandled is false for types that have no clear step yet. */
+	static bool ClearOriginalAsset(const FAssetData& AssetData, bool& bOutTypeHandled);
+
 	/** 执行翻译逻辑（公开给工具窗口使用） */
 	static void PerformTranslation(const TArray<FAssetData>& TranslatableAssets, bool bSilent = false);
 	

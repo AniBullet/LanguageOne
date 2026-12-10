@@ -32,6 +32,9 @@
 #include "FileHelpers.h" // 包含 UEditorLoadingAndSavingUtils
 
 // StringTable 条目元数据中保存纯原文的键（用于还原、清除和切换显示）
+/** True while RestoreAsset runs: translators only restore translated text and send no translation requests. */
+static bool bRestoreOnly = false;
+
 static FName GetOriginalTextMetaDataId()
 {
 	static const FName MetaDataId(TEXT("LanguageOne_OriginalText"));
@@ -273,180 +276,59 @@ void FAssetTranslator::TranslateSelectedAssets(const TArray<FAssetData>& Selecte
 
 	UE_LOG(LogTemp, Log, TEXT("Starting translation for %d assets"), TranslatableAssets.Num());
 
-	const ULanguageOneSettings* Settings = GetDefault<ULanguageOneSettings>();
-	
-	// 如果是编辑器快捷键触发，或者是批量翻译且设置需要确认
-	if (!bIsFromEditor && (Settings->bConfirmBeforeAssetTranslation || TranslatableAssets.Num() > 1))
+	if (bIsFromEditor)
 	{
-		// 显示确认对话框
-		FAssetTranslatorUI::ShowTranslationConfirmDialog(
-			TranslatableAssets,
-			[TranslatableAssets]() // OnConfirm
-			{
-				PerformTranslation(TranslatableAssets);
-			},
-			[]() // OnCancel
-			{
-				UE_LOG(LogTemp, Log, TEXT("Translation cancelled by user"));
-			}
-		);
+		PerformTranslation(TranslatableAssets, true);
 	}
 	else
 	{
-		// 直接开始翻译（静默模式如果是在编辑器中）
-		PerformTranslation(TranslatableAssets, bIsFromEditor);
+		FAssetTranslatorUI::OpenAssetTranslation(TranslatableAssets);
 	}
+}
+
+bool FAssetTranslator::TranslateAsset(const FAssetData& AssetData, bool bSilent)
+{
+	UObject* Asset = AssetData.GetAsset();
+	if (!Asset || !CanTranslateAsset(AssetData))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Cannot translate asset: %s"), *AssetData.AssetName.ToString());
+		return false;
+	}
+
+	const FString ClassName = LanguageOneAssetDataHelper::GetAssetClassName(AssetData);
+	UE_LOG(LogTemp, Log, TEXT("Translating asset: %s (Type: %s)"), *AssetData.AssetName.ToString(), *ClassName);
+
+	if (ClassName.Contains(TEXT("StringTable")))
+	{
+		TranslateStringTable(Asset, bSilent);
+	}
+	else if (ClassName.Contains(TEXT("DataTable")))
+	{
+		TranslateDataTable(Asset, bSilent);
+	}
+	else if (ClassName.Contains(TEXT("WidgetBlueprint")) || ClassName.Contains(TEXT("UserWidget")))
+	{
+		TranslateWidgetBlueprint(Asset, bSilent);
+	}
+	else if (ClassName.Contains(TEXT("Blueprint")))
+	{
+		TranslateBlueprint(Asset, bSilent);
+	}
+	else
+	{
+		TranslateAssetMetadata(Asset, bSilent);
+	}
+	return true;
 }
 
 void FAssetTranslator::PerformTranslation(const TArray<FAssetData>& TranslatableAssets, bool bSilent)
 {
-	// 设置处理状态
-	FAssetTranslatorUI::SetProcessing(true);
-	
-	const ULanguageOneSettings* Settings = GetDefault<ULanguageOneSettings>();
-
-	// 显示进度窗口 (如果不是静默模式或批量翻译)
-	TSharedPtr<STranslationProgressWindow> ProgressWidget;
-	if (!bSilent || TranslatableAssets.Num() > 1)
+	int32 SuccessCount = 0;
+	for (const FAssetData& AssetData : TranslatableAssets)
 	{
-		ProgressWidget = FAssetTranslatorUI::GetToolWindowProgress();
-		if (ProgressWidget.IsValid())
-		{
-			ProgressWidget->SetOperationName(TEXT("翻译"));
-		}
+		SuccessCount += TranslateAsset(AssetData, bSilent) ? 1 : 0;
 	}
-	
-	// 创建翻译状态追踪
-	struct FTranslationState
-	{
-		int32 TotalAssets;
-		int32 CompletedAssets;
-		int32 SuccessAssets;
-		int32 FailedAssets;
-		TSharedPtr<STranslationProgressWindow> ProgressWidget;
-		bool bSilent;
-		
-		FTranslationState(int32 Total, TSharedPtr<STranslationProgressWindow> Widget, bool InSilent)
-			: TotalAssets(Total), CompletedAssets(0), SuccessAssets(0), FailedAssets(0), ProgressWidget(Widget), bSilent(InSilent)
-		{}
-	};
-	
-	TSharedPtr<FTranslationState> State = MakeShared<FTranslationState>(TranslatableAssets.Num(), ProgressWidget, bSilent);
-	
-	// 翻译每个资产
-	for (int32 i = 0; i < TranslatableAssets.Num(); i++)
-	{
-		const FAssetData& AssetData = TranslatableAssets[i];
-		
-		// 更新进度（先更新进度，确保即使失败也能看到进度变化）
-		if (State->ProgressWidget.IsValid())
-		{
-			State->ProgressWidget->UpdateProgress(i + 1, AssetData.AssetName.ToString());
-		}
-		
-		// 检查资产是否可以被加载
-		UObject* Asset = AssetData.GetAsset();
-		if (!Asset)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("Failed to load asset %d/%d: %s"), 
-				i + 1, TranslatableAssets.Num(), *AssetData.AssetName.ToString());
-			State->CompletedAssets++;
-			State->FailedAssets++;
-			if (State->ProgressWidget.IsValid())
-			{
-				State->ProgressWidget->IncrementFailed();
-			}
-			continue;
-		}
-		
-		// 检查资产类型是否支持翻译
-		if (!CanTranslateAsset(AssetData))
-		{
-			UE_LOG(LogTemp, Warning, TEXT("Unsupported asset type %d/%d: %s (Type: %s)"), 
-				i + 1, TranslatableAssets.Num(), *AssetData.AssetName.ToString(), 
-				*LanguageOneAssetDataHelper::GetAssetClassName(AssetData));
-			State->CompletedAssets++;
-			State->FailedAssets++;
-			if (State->ProgressWidget.IsValid())
-			{
-				State->ProgressWidget->IncrementFailed();
-			}
-			continue;
-		}
-
-		UE_LOG(LogTemp, Log, TEXT("Translating asset %d/%d: %s (Type: %s)"), 
-			i + 1, TranslatableAssets.Num(), *AssetData.AssetName.ToString(), 
-			*LanguageOneAssetDataHelper::GetAssetClassName(AssetData));
-
-		// 根据资产类型调用相应的翻译函数
-		FString ClassName = LanguageOneAssetDataHelper::GetAssetClassName(AssetData);
-		
-		if (ClassName.Contains(TEXT("StringTable")))
-		{
-			TranslateStringTable(Asset, State->bSilent);
-		}
-		else if (ClassName.Contains(TEXT("DataTable")))
-		{
-			TranslateDataTable(Asset, State->bSilent);
-		}
-		else if (ClassName.Contains(TEXT("WidgetBlueprint")) || ClassName.Contains(TEXT("UserWidget")))
-		{
-			TranslateWidgetBlueprint(Asset, State->bSilent);
-		}
-		else if (ClassName.Contains(TEXT("Blueprint")))
-		{
-			TranslateBlueprint(Asset, State->bSilent);
-		}
-		else
-		{
-			TranslateAssetMetadata(Asset, State->bSilent);
-		}
-		
-		// 标记为成功
-		State->SuccessAssets++;
-		State->CompletedAssets++;
-		if (State->ProgressWidget.IsValid())
-		{
-			State->ProgressWidget->IncrementSuccess();
-		}
-	}
-	
-	// 标记完成
-	if (State->ProgressWidget.IsValid())
-	{
-		State->ProgressWidget->MarkComplete(State->SuccessAssets, State->FailedAssets);
-	}
-	
-	// 延迟关闭进度窗口
-	if (State->ProgressWidget.IsValid())
-	{
-		FTimerHandle TimerHandle;
-		GEditor->GetTimerManager()->SetTimer(TimerHandle, []()
-		{
-			FAssetTranslatorUI::CloseTranslationProgress();
-		}, 3.0f, false);
-	}
-
-	// 恢复处理状态 (修复：之前版本漏掉了这一行，导致翻译后状态卡死)
-	FAssetTranslatorUI::SetProcessing(false);
-	
-	// 静默模式下只在日志输出，不显示弹窗
-	if (bSilent)
-	{
-		UE_LOG(LogTemp, Log, TEXT("Asset translation completed silently: %d/%d success"), State->SuccessAssets, State->TotalAssets);
-		
-		// 特殊处理：对于无法实时刷新的资产（如 StringTable），给一个温和的提示
-		// 检查是否有 StringTable 被翻译成功
-		if (State->SuccessAssets > 0)
-		{
-			// 这里我们不能直接访问 TranslatableAssets，因为它是按值捕获的还是参数传递的需要确认上下文
-			// 简单起见，我们只能在日志里提示，或者使用一个很短的通知
-			// 但用户明确要求“蓝图是不会有的”，所以我们必须非常小心
-			// 只有 StringTable 才提示
-			// 由于这里无法轻易判断具体翻译了什么类型（State 里没存），我们只能尽量保持静默
-			// 如果必须提示，可以在上面的 TranslateStringTable 里加标记
-		}
-	}
+	UE_LOG(LogTemp, Log, TEXT("Asset translation started: %d/%d assets"), SuccessCount, TranslatableAssets.Num());
 }
 
 bool FAssetTranslator::CanTranslateAsset(const FAssetData& AssetData)
@@ -454,14 +336,10 @@ bool FAssetTranslator::CanTranslateAsset(const FAssetData& AssetData)
 	FString ClassName = LanguageOneAssetDataHelper::GetAssetClassName(AssetData);
 	
 	// 支持的资产类型
+	// Materials, textures and meshes only carry an asset Description tag, which is almost always empty.
 	return ClassName.Contains(TEXT("StringTable")) ||
 		   ClassName.Contains(TEXT("DataTable")) ||
-		   ClassName.Contains(TEXT("WidgetBlueprint")) ||
-		   ClassName.Contains(TEXT("Blueprint")) ||
-		   ClassName.Contains(TEXT("Material")) ||
-		   ClassName.Contains(TEXT("Texture")) ||
-		   ClassName.Contains(TEXT("StaticMesh")) ||
-		   ClassName.Contains(TEXT("SkeletalMesh"));
+		   ClassName.Contains(TEXT("Blueprint"));
 }
 
 int32 FAssetTranslator::GetTranslatableTextCount(const FAssetData& AssetData)
@@ -679,6 +557,12 @@ void FAssetTranslator::TranslateStringTableEntries(UObject* Asset, const TArray<
 			continue;
 		}
 
+		if (bRestoreOnly)
+		{
+			State->CompletedCount++;
+			continue;
+		}
+
 		// 翻译文本
 		FCommentTranslator::TranslateText(
 			CleanSourceText,
@@ -792,19 +676,31 @@ void FAssetTranslator::TranslateDataTable(UObject* Asset, bool bSilent)
 						continue;
 					}
 
+					if (bRestoreOnly)
+					{
+						continue;
+					}
+
+					TranslatedFieldCount++;
 					// 翻译文本
 					FCommentTranslator::TranslateText(
 						CleanSourceText,
-						FOnTranslationComplete::CreateLambda([DataTable, RowName, TextProperty, RowData, CleanSourceText, &TranslatedFieldCount](const FString& TranslatedText)
+						FOnTranslationComplete::CreateLambda([WeakTable = TWeakObjectPtr<UDataTable>(DataTable), RowStruct, RowName, TextProperty, CleanSourceText](const FString& TranslatedText)
 						{
+							// The table may have been unloaded, reimported or had rows changed while the request was out.
+							UDataTable* Table = WeakTable.Get();
+							uint8* Row = (Table && Table->GetRowStruct() == RowStruct) ? Table->FindRowUnchecked(RowName) : nullptr;
+							if (!Row)
+							{
+								return;
+							}
 							const FString NewText = GetDefault<ULanguageOneSettings>()->FormatBilingual(CleanSourceText, TranslatedText);
 
 							// 修改 DataTable
-							DataTable->Modify();
-							FText* TextValue = TextProperty->ContainerPtrToValuePtr<FText>(RowData);
+							Table->Modify();
+							FText* TextValue = TextProperty->ContainerPtrToValuePtr<FText>(Row);
 							*TextValue = FText::FromString(NewText);
 							
-							TranslatedFieldCount++;
 							UE_LOG(LogTemp, Log, TEXT("Translated DataTable field: %s.%s"), *RowName.ToString(), *TextProperty->GetName());
 						}),
 						FOnTranslationError::CreateLambda([RowName](const FString& ErrorMessage)
@@ -843,19 +739,30 @@ void FAssetTranslator::TranslateDataTable(UObject* Asset, bool bSilent)
 							continue;
 						}
 
+						if (bRestoreOnly)
+						{
+							continue;
+						}
+
+						TranslatedFieldCount++;
 						// 翻译文本
-							FCommentTranslator::TranslateText(
-								CleanSourceText,
-								FOnTranslationComplete::CreateLambda([DataTable, RowName, StrProperty, RowData, CleanSourceText, &TranslatedFieldCount](const FString& TranslatedText)
+						FCommentTranslator::TranslateText(
+							CleanSourceText,
+							FOnTranslationComplete::CreateLambda([WeakTable = TWeakObjectPtr<UDataTable>(DataTable), RowStruct, RowName, StrProperty, CleanSourceText](const FString& TranslatedText)
+							{
+								UDataTable* Table = WeakTable.Get();
+								uint8* Row = (Table && Table->GetRowStruct() == RowStruct) ? Table->FindRowUnchecked(RowName) : nullptr;
+								if (!Row)
 								{
-									const FString NewText = GetDefault<ULanguageOneSettings>()->FormatBilingual(CleanSourceText, TranslatedText);
+									return;
+								}
+								const FString NewText = GetDefault<ULanguageOneSettings>()->FormatBilingual(CleanSourceText, TranslatedText);
 
 								// 修改 DataTable
-								DataTable->Modify();
-								FString* StrValue = StrProperty->ContainerPtrToValuePtr<FString>(RowData);
+								Table->Modify();
+								FString* StrValue = StrProperty->ContainerPtrToValuePtr<FString>(Row);
 								*StrValue = NewText;
 								
-								TranslatedFieldCount++;
 								UE_LOG(LogTemp, Log, TEXT("Translated DataTable string field: %s.%s"), *RowName.ToString(), *StrProperty->GetName());
 							}),
 							FOnTranslationError::CreateLambda([RowName](const FString& ErrorMessage)
@@ -871,7 +778,7 @@ void FAssetTranslator::TranslateDataTable(UObject* Asset, bool bSilent)
 
 	if (TranslatedFieldCount > 0)
 	{
-		UE_LOG(LogTemp, Log, TEXT("DataTable translation complete: %s (%d fields translated)"), *DataTable->GetName(), TranslatedFieldCount);
+		UE_LOG(LogTemp, Log, TEXT("DataTable: %s (%d fields restored or sent for translation)"), *DataTable->GetName(), TranslatedFieldCount);
 	}
 	else
 	{
@@ -1227,7 +1134,7 @@ void FAssetTranslator::TranslateAssetMetadata(UObject* Asset, bool bSilent)
 
 void FAssetTranslator::TranslateSingleText(const FString& SourceText, TFunction<void(const FString&)> OnSuccess, TFunction<void()> OnError)
 {
-	if (SourceText.IsEmpty())
+	if (SourceText.IsEmpty() || bRestoreOnly)
 	{
 		return;
 	}
@@ -1375,133 +1282,22 @@ void FAssetTranslator::RestoreSelectedAssets(const TArray<FAssetData>& SelectedA
 	PerformRestore(RestorableAssets);
 }
 
+bool FAssetTranslator::RestoreAsset(const FAssetData& AssetData)
+{
+	// The silent mode of each Translate* function restores what is already translated;
+	// bRestoreOnly keeps it from translating the entries that have no translation yet.
+	TGuardValue<bool> RestoreOnly(bRestoreOnly, true);
+	return TranslateAsset(AssetData, true);
+}
+
 void FAssetTranslator::PerformRestore(const TArray<FAssetData>& TranslatableAssets)
 {
-	// 设置处理状态
-	FAssetTranslatorUI::SetProcessing(true);
-	
-	// 使用工具窗口集成的进度组件
-	TSharedPtr<STranslationProgressWindow> ProgressWidget = FAssetTranslatorUI::GetToolWindowProgress();
-	if (ProgressWidget.IsValid())
+	int32 SuccessCount = 0;
+	for (const FAssetData& AssetData : TranslatableAssets)
 	{
-		ProgressWidget->SetOperationName(TEXT("还原"));
+		SuccessCount += RestoreAsset(AssetData) ? 1 : 0;
 	}
-	
-	// 创建还原状态追踪
-	struct FRestoreState
-	{
-		int32 TotalAssets;
-		int32 CompletedAssets;
-		int32 SuccessAssets;
-		int32 FailedAssets;
-		TSharedPtr<STranslationProgressWindow> ProgressWidget;
-		
-		FRestoreState(int32 Total, TSharedPtr<STranslationProgressWindow> Widget)
-			: TotalAssets(Total), CompletedAssets(0), SuccessAssets(0), FailedAssets(0), ProgressWidget(Widget)
-		{}
-	};
-	
-	TSharedPtr<FRestoreState> State = MakeShared<FRestoreState>(TranslatableAssets.Num(), ProgressWidget);
-	
-	// 还原每个资产（使用静默模式，会自动检测并还原）
-	for (int32 i = 0; i < TranslatableAssets.Num(); i++)
-	{
-		const FAssetData& AssetData = TranslatableAssets[i];
-		
-		// 更新进度（先更新进度，确保即使失败也能看到进度变化）
-		if (State->ProgressWidget.IsValid())
-		{
-			State->ProgressWidget->UpdateProgress(i + 1, AssetData.AssetName.ToString());
-		}
-		
-		// 检查资产是否可以被加载
-		UObject* Asset = AssetData.GetAsset();
-		if (!Asset)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("Failed to load asset %d/%d: %s"), 
-				i + 1, TranslatableAssets.Num(), *AssetData.AssetName.ToString());
-			State->CompletedAssets++;
-			State->FailedAssets++;
-			if (State->ProgressWidget.IsValid())
-			{
-				State->ProgressWidget->IncrementFailed();
-			}
-			continue;
-		}
-		
-		// 检查资产类型是否支持
-		if (!CanTranslateAsset(AssetData))
-		{
-			UE_LOG(LogTemp, Warning, TEXT("Unsupported asset type %d/%d: %s (Type: %s)"), 
-				i + 1, TranslatableAssets.Num(), *AssetData.AssetName.ToString(), 
-				*LanguageOneAssetDataHelper::GetAssetClassName(AssetData));
-			State->CompletedAssets++;
-			State->FailedAssets++;
-			if (State->ProgressWidget.IsValid())
-			{
-				State->ProgressWidget->IncrementFailed();
-			}
-			continue;
-		}
-
-		UE_LOG(LogTemp, Log, TEXT("Restoring asset %d/%d: %s (Type: %s)"), 
-			i + 1, TranslatableAssets.Num(), *AssetData.AssetName.ToString(), 
-			*LanguageOneAssetDataHelper::GetAssetClassName(AssetData));
-
-		// 根据资产类型调用相应的还原函数（使用静默模式，会自动还原）
-		FString ClassName = LanguageOneAssetDataHelper::GetAssetClassName(AssetData);
-		
-		if (ClassName.Contains(TEXT("StringTable")))
-		{
-			TranslateStringTable(Asset, true); // 静默模式会自动还原
-		}
-		else if (ClassName.Contains(TEXT("DataTable")))
-		{
-			TranslateDataTable(Asset, true);
-		}
-		else if (ClassName.Contains(TEXT("WidgetBlueprint")) || ClassName.Contains(TEXT("UserWidget")))
-		{
-			TranslateWidgetBlueprint(Asset, true);
-		}
-		else if (ClassName.Contains(TEXT("Blueprint")))
-		{
-			TranslateBlueprint(Asset, true);
-		}
-		else
-		{
-			TranslateAssetMetadata(Asset, true);
-		}
-		
-		// 标记为成功
-		State->SuccessAssets++;
-		State->CompletedAssets++;
-		if (State->ProgressWidget.IsValid())
-		{
-			State->ProgressWidget->IncrementSuccess();
-		}
-	}
-	
-	// 标记完成
-	if (State->ProgressWidget.IsValid())
-	{
-		State->ProgressWidget->MarkComplete(State->SuccessAssets, State->FailedAssets);
-	}
-	
-	// 恢复处理状态
-	FAssetTranslatorUI::SetProcessing(false);
-	
-	// 不再自动关闭窗口，让用户手动关闭
-	// if (State->ProgressWidget.IsValid())
-	// {
-	// 	FTimerHandle TimerHandle;
-	// 	GEditor->GetTimerManager()->SetTimer(TimerHandle, []()
-	// 	{
-	// 		FAssetTranslatorUI::CloseTranslationProgress();
-	// 	}, 3.0f, false);
-	// }
-	
-	// 只在日志输出，不显示弹窗
-	UE_LOG(LogTemp, Log, TEXT("Asset restore completed: %d/%d success"), State->SuccessAssets, State->TotalAssets);
+	UE_LOG(LogTemp, Log, TEXT("Asset restore completed: %d/%d success"), SuccessCount, TranslatableAssets.Num());
 }
 
 // 辅助函数：从文本中提取译文（移除原文部分）
@@ -1654,155 +1450,83 @@ void FAssetTranslator::ClearOriginalText(const TArray<FAssetData>& SelectedAsset
 
 	UE_LOG(LogTemp, Log, TEXT("Starting clear original text for %d assets"), ClearableAssets.Num());
 	
-	// 显示确认对话框
-	FAssetTranslatorUI::ShowClearOriginalConfirmDialog(
-		ClearableAssets,
-		[ClearableAssets]() // OnConfirm
-		{
-			PerformClearOriginal(ClearableAssets);
-		},
-		[]() // OnCancel
-		{
-			UE_LOG(LogTemp, Log, TEXT("Clear original text cancelled by user"));
-		}
-	);
+	if (FAssetTranslatorUI::ConfirmClearOriginal(ClearableAssets.Num()))
+	{
+		PerformClearOriginal(ClearableAssets);
+	}
 }
 
-void FAssetTranslator::PerformClearOriginal(const TArray<FAssetData>& TranslatableAssets)
+bool FAssetTranslator::ClearOriginalAsset(const FAssetData& AssetData, bool& bOutTypeHandled)
 {
-	// 设置处理状态
-	FAssetTranslatorUI::SetProcessing(true);
-	
-	// 使用工具窗口集成的进度组件
-	TSharedPtr<STranslationProgressWindow> ProgressWidget = FAssetTranslatorUI::GetToolWindowProgress();
-	if (ProgressWidget.IsValid())
+	bOutTypeHandled = false;
+	UObject* Asset = AssetData.GetAsset();
+	if (!Asset || !CanTranslateAsset(AssetData))
 	{
-		ProgressWidget->SetOperationName(TEXT("清除"));
+		return false;
 	}
-	
-	// 创建清除状态追踪
-	struct FClearState
+
+	const FString ClassName = LanguageOneAssetDataHelper::GetAssetClassName(AssetData);
+
+	if (ClassName.Contains(TEXT("StringTable")))
 	{
-		int32 TotalAssets;
-		int32 CompletedAssets;
-		int32 SuccessAssets;
-		int32 FailedAssets;
-		TSharedPtr<STranslationProgressWindow> ProgressWidget;
-		
-		FClearState(int32 Total, TSharedPtr<STranslationProgressWindow> Widget)
-			: TotalAssets(Total), CompletedAssets(0), SuccessAssets(0), FailedAssets(0), ProgressWidget(Widget)
-		{}
-	};
-	
-	TSharedPtr<FClearState> State = MakeShared<FClearState>(TranslatableAssets.Num(), ProgressWidget);
-	
-	// 清除每个资产的原文
-	for (int32 i = 0; i < TranslatableAssets.Num(); i++)
-	{
-		const FAssetData& AssetData = TranslatableAssets[i];
-		
-		// 更新进度（先更新进度，确保即使失败也能看到进度变化）
-		if (State->ProgressWidget.IsValid())
+		bOutTypeHandled = true;
+		UStringTable* StringTable = Cast<UStringTable>(Asset);
+		if (StringTable)
 		{
-			State->ProgressWidget->UpdateProgress(i + 1, AssetData.AssetName.ToString());
-		}
-		
-		// 检查资产是否可以被加载
-		UObject* Asset = AssetData.GetAsset();
-		if (!Asset)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("Failed to load asset %d/%d: %s"), 
-				i + 1, TranslatableAssets.Num(), *AssetData.AssetName.ToString());
-			State->CompletedAssets++;
-			State->FailedAssets++;
-			if (State->ProgressWidget.IsValid())
+			FStringTableConstRef StringTableData = StringTable->GetStringTable();
+			TArray<FString> Keys;
+			LanguageOneStringTableHelper::EnumerateStringTableKeys(StringTableData, Keys);
+			
+			StringTable->Modify();
+			for (const FString& Key : Keys)
 			{
-				State->ProgressWidget->IncrementFailed();
-			}
-			continue;
-		}
-		
-		// 检查资产类型是否支持
-		if (!CanTranslateAsset(AssetData))
-		{
-			UE_LOG(LogTemp, Warning, TEXT("Unsupported asset type %d/%d: %s (Type: %s)"), 
-				i + 1, TranslatableAssets.Num(), *AssetData.AssetName.ToString(), 
-				*LanguageOneAssetDataHelper::GetAssetClassName(AssetData));
-			State->CompletedAssets++;
-			State->FailedAssets++;
-			if (State->ProgressWidget.IsValid())
-			{
-				State->ProgressWidget->IncrementFailed();
-			}
-			continue;
-		}
-
-		UE_LOG(LogTemp, Log, TEXT("Clearing original text for asset %d/%d: %s (Type: %s)"), 
-			i + 1, TranslatableAssets.Num(), *AssetData.AssetName.ToString(), 
-			*LanguageOneAssetDataHelper::GetAssetClassName(AssetData));
-
-		// 根据资产类型调用相应的清除函数
-		FString ClassName = LanguageOneAssetDataHelper::GetAssetClassName(AssetData);
-
-		if (ClassName.Contains(TEXT("StringTable")))
-		{
-			UStringTable* StringTable = Cast<UStringTable>(Asset);
-			if (StringTable)
-			{
-				FStringTableConstRef StringTableData = StringTable->GetStringTable();
-				TArray<FString> Keys;
-				LanguageOneStringTableHelper::EnumerateStringTableKeys(StringTableData, Keys);
-				
-				StringTable->Modify();
-				for (const FString& Key : Keys)
+				FString CurrentText = LanguageOneStringTableHelper::FindStringTableEntry(StringTableData, Key);
+				if (HasTranslation(CurrentText))
 				{
-					FString CurrentText = LanguageOneStringTableHelper::FindStringTableEntry(StringTableData, Key);
-					if (HasTranslation(CurrentText))
-					{
-						FString TranslationOnly = ExtractTranslationOnly(CurrentText);
-						LanguageOneStringTableHelper::SetStringTableEntry(StringTable, Key, TranslationOnly);
-						// 清除元数据中的原文
-						LanguageOneStringTableHelper::SetStringTableEntryMetaData(StringTable, Key, GetOriginalTextMetaDataId(), FString());
-					}
+					FString TranslationOnly = ExtractTranslationOnly(CurrentText);
+					LanguageOneStringTableHelper::SetStringTableEntry(StringTable, Key, TranslationOnly);
+					// 清除元数据中的原文
+					LanguageOneStringTableHelper::SetStringTableEntryMetaData(StringTable, Key, GetOriginalTextMetaDataId(), FString());
 				}
-				RefreshStringTableEditor(StringTable);
 			}
+			RefreshStringTableEditor(StringTable);
 		}
-		else if (ClassName.Contains(TEXT("DataTable")))
+	}
+	else if (ClassName.Contains(TEXT("DataTable")))
+	{
+		bOutTypeHandled = true;
+		UDataTable* DataTable = Cast<UDataTable>(Asset);
+		if (DataTable)
 		{
-			UDataTable* DataTable = Cast<UDataTable>(Asset);
-			if (DataTable)
+			DataTable->Modify();
+			TArray<FName> RowNames = DataTable->GetRowNames();
+			const UScriptStruct* RowStruct = DataTable->GetRowStruct();
+			if (RowStruct)
 			{
-				DataTable->Modify();
-				TArray<FName> RowNames = DataTable->GetRowNames();
-				const UScriptStruct* RowStruct = DataTable->GetRowStruct();
-				if (RowStruct)
+				for (const FName& RowName : RowNames)
 				{
-					for (const FName& RowName : RowNames)
+					uint8* RowData = DataTable->FindRowUnchecked(RowName);
+					if (RowData)
 					{
-						uint8* RowData = DataTable->FindRowUnchecked(RowName);
-						if (RowData)
+						for (TFieldIterator<FProperty> It(const_cast<UScriptStruct*>(RowStruct)); It; ++It)
 						{
-							for (TFieldIterator<FProperty> It(const_cast<UScriptStruct*>(RowStruct)); It; ++It)
+							FProperty* Property = *It;
+							if (FTextProperty* TextProperty = CastField<FTextProperty>(Property))
 							{
-								FProperty* Property = *It;
-								if (FTextProperty* TextProperty = CastField<FTextProperty>(Property))
+								FText* TextValue = TextProperty->ContainerPtrToValuePtr<FText>(RowData);
+								if (TextValue && HasTranslation(TextValue->ToString()))
 								{
-									FText* TextValue = TextProperty->ContainerPtrToValuePtr<FText>(RowData);
-									if (TextValue && HasTranslation(TextValue->ToString()))
-									{
-										FString TranslationOnly = ExtractTranslationOnly(TextValue->ToString());
-										*TextValue = FText::FromString(TranslationOnly);
-									}
+									FString TranslationOnly = ExtractTranslationOnly(TextValue->ToString());
+									*TextValue = FText::FromString(TranslationOnly);
 								}
-								else if (FStrProperty* StrProperty = CastField<FStrProperty>(Property))
+							}
+							else if (FStrProperty* StrProperty = CastField<FStrProperty>(Property))
+							{
+								FString* StrValue = StrProperty->ContainerPtrToValuePtr<FString>(RowData);
+								if (StrValue && HasTranslation(*StrValue))
 								{
-									FString* StrValue = StrProperty->ContainerPtrToValuePtr<FString>(RowData);
-									if (StrValue && HasTranslation(*StrValue))
-									{
-										FString TranslationOnly = ExtractTranslationOnly(*StrValue);
-										*StrValue = TranslationOnly;
-									}
+									FString TranslationOnly = ExtractTranslationOnly(*StrValue);
+									*StrValue = TranslationOnly;
 								}
 							}
 						}
@@ -1810,37 +1534,19 @@ void FAssetTranslator::PerformClearOriginal(const TArray<FAssetData>& Translatab
 				}
 			}
 		}
-		// 其他资产类型的清除逻辑类似...
-		
-		// 标记为成功
-		State->SuccessAssets++;
-		State->CompletedAssets++;
-		if (State->ProgressWidget.IsValid())
-		{
-			State->ProgressWidget->IncrementSuccess();
-		}
 	}
-	
-	// 标记完成
-	if (State->ProgressWidget.IsValid())
+	return true;
+}
+
+void FAssetTranslator::PerformClearOriginal(const TArray<FAssetData>& TranslatableAssets)
+{
+	int32 SuccessCount = 0;
+	for (const FAssetData& AssetData : TranslatableAssets)
 	{
-		State->ProgressWidget->MarkComplete(State->SuccessAssets, State->FailedAssets);
+		bool bTypeHandled = false;
+		SuccessCount += ClearOriginalAsset(AssetData, bTypeHandled) && bTypeHandled ? 1 : 0;
 	}
-	
-	// 恢复处理状态
-	FAssetTranslatorUI::SetProcessing(false);
-	
-	// 不再自动关闭窗口，让用户手动关闭
-	// if (State->ProgressWidget.IsValid())
-	// {
-	// 	FTimerHandle TimerHandle;
-	// 	GEditor->GetTimerManager()->SetTimer(TimerHandle, []()
-	// 	{
-	// 		FAssetTranslatorUI::CloseTranslationProgress();
-	// 	}, 3.0f, false);
-	// }
-	
-	UE_LOG(LogTemp, Log, TEXT("Clear original text completed: %d/%d success"), State->SuccessAssets, State->TotalAssets);
+	UE_LOG(LogTemp, Log, TEXT("Clear original text completed: %d/%d success"), SuccessCount, TranslatableAssets.Num());
 }
 
 void FAssetTranslator::ToggleDisplayMode(const TArray<FAssetData>& SelectedAssets)
@@ -1873,30 +1579,14 @@ void FAssetTranslator::ToggleDisplayMode(const TArray<FAssetData>& SelectedAsset
 
 void FAssetTranslator::PerformToggleDisplayMode(const TArray<FAssetData>& TranslatableAssets)
 {
-	// 设置处理状态
-	FAssetTranslatorUI::SetProcessing(true);
-	
-	// 使用工具窗口集成的进度组件
-	TSharedPtr<STranslationProgressWindow> ProgressWidget = FAssetTranslatorUI::GetToolWindowProgress();
-	
 	// 切换每个资产的显示模式
 	for (int32 i = 0; i < TranslatableAssets.Num(); i++)
 	{
 		const FAssetData& AssetData = TranslatableAssets[i];
 		
-		// 更新进度
-		if (ProgressWidget.IsValid())
-		{
-			ProgressWidget->UpdateProgress(i + 1, AssetData.AssetName.ToString());
-		}
-		
 		UObject* Asset = AssetData.GetAsset();
 		if (!Asset)
 		{
-			if (ProgressWidget.IsValid())
-			{
-				ProgressWidget->IncrementFailed();
-			}
 			continue;
 		}
 
@@ -1949,21 +1639,7 @@ void FAssetTranslator::PerformToggleDisplayMode(const TArray<FAssetData>& Transl
 		}
 		// 其他资产类型的切换逻辑类似...
 		
-		// 标记为已翻译切换
-		if (ProgressWidget.IsValid())
-		{
-			// ProgressWidget->IncrementTranslated();
-		}
 	}
 	
-	// 标记完成
-	if (ProgressWidget.IsValid())
-	{
-		ProgressWidget->MarkComplete(0, 0);  // 切换操作没有成功/失败，只有已翻译计数
-	}
-	
-	// 恢复处理状态
-	FAssetTranslatorUI::SetProcessing(false);
-
 	UE_LOG(LogTemp, Log, TEXT("Toggle display mode completed: %d assets"), TranslatableAssets.Num());
 }

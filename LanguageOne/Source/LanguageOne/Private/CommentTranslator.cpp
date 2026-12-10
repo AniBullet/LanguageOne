@@ -647,8 +647,44 @@ void FCommentTranslator::DispatchTranslation(ETranslateProvider Provider, const 
 	}
 }
 
+namespace
+{
+	TSharedPtr<FTranslationTally>& ActiveTranslationTally()
+	{
+		static TSharedPtr<FTranslationTally> Tally;
+		return Tally;
+	}
+}
+
+FScopedTranslationTally::FScopedTranslationTally(const TSharedPtr<FTranslationTally>& Tally)
+	: Previous(ActiveTranslationTally())
+{
+	ActiveTranslationTally() = Tally;
+}
+
+FScopedTranslationTally::~FScopedTranslationTally()
+{
+	ActiveTranslationTally() = Previous;
+}
+
 void FCommentTranslator::TranslateText(const FString& SourceText, FOnTranslationComplete OnComplete, FOnTranslationError OnError)
 {
+	if (const TSharedPtr<FTranslationTally> Tally = ActiveTranslationTally())
+	{
+		Tally->Sent++;
+		OnComplete = FOnTranslationComplete::CreateLambda([Tally, Inner = OnComplete](const FString& TranslatedText)
+		{
+			Tally->Succeeded++;
+			Inner.ExecuteIfBound(TranslatedText);
+		});
+		OnError = FOnTranslationError::CreateLambda([Tally, Inner = OnError](const FString& ErrorMessage)
+		{
+			Tally->Failed++;
+			Tally->LastError = ErrorMessage;
+			Inner.ExecuteIfBound(ErrorMessage);
+		});
+	}
+
 	if (SourceText.IsEmpty())
 	{
 		OnError.ExecuteIfBound(TEXT("源文本为空 | Source text is empty"));

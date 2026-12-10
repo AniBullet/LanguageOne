@@ -37,10 +37,10 @@ Unreal Engine Editor Language & Asset Translation Tool
 
 - <kbd>Alt</kbd> + <kbd>Q</kbd>：在 **语言 A** 和 **语言 B** 之间来回切换（在设置中配置）
 - <kbd>Alt</kbd> + <kbd>E</kbd>：翻译 / 还原蓝图节点注释（有选中则只处理选中节点，未选中则处理整张图）
-- **右键资产**：批量翻译资产（String Table、Data Table、Widget、Blueprint 等）
-  - **翻译**：智能批量翻译，自动补全未翻译部分，跳过已翻译部分
-  - **还原**：清除翻译内容，恢复到原文状态
-  - **清除原文**：只保留译文（慎用）
+- **资产翻译面板**：`工具 > 资产翻译`，或在内容浏览器里右键资产 → 资产翻译。支持 String Table、Data Table、Widget 蓝图、蓝图；材质、贴图、网格体等不支持
+  - **翻译**：从原文重新翻译，已有的译文会被替换
+  - **还原**：去掉译文，恢复原文；没翻译过的文本不动
+  - **清除原文**：只保留译文（慎用，会先确认）
 
 **设置入口**：`编辑 > 编辑器偏好设置 > 插件 > LanguageOne`
 
@@ -106,10 +106,10 @@ Switch the Unreal Editor language in one keystroke, and translate blueprint comm
 
 - <kbd>Alt</kbd> + <kbd>Q</kbd>: toggle between **Language A** and **Language B** (configured in settings)
 - <kbd>Alt</kbd> + <kbd>E</kbd>: translate / restore blueprint node comments (selected nodes only, or the whole graph if nothing is selected)
-- **Right-click assets**: batch translate String Table, Data Table, Widget, Blueprint, etc.
-  - **Translate**: smart batch translation, fills in untranslated parts and skips translated ones
-  - **Restore**: removes translations and restores the original text
-  - **Clear Original**: keeps the translation only (use with caution)
+- **Asset Translation panel**: `Tools > Asset Translation`, or right-click assets in the Content Browser → Asset Translation. Supports String Table, Data Table, Widget Blueprint and Blueprint; Material, Texture, Mesh and the like are not supported
+  - **Translate**: translates again from the original; existing translations are replaced
+  - **Restore**: removes the translation and restores the original; untranslated text is left alone
+  - **Clear Original**: keeps the translation only (use with caution; asks first)
 
 **Settings**: `Edit > Editor Preferences > Plugins > LanguageOne`
 

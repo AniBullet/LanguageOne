@@ -36,8 +36,6 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Subsystems/AssetEditorSubsystem.h"
 
-static const FName LanguageOneTabName("LanguageOne");
-
 #define LOCTEXT_NAMESPACE "FLanguageOneModule"
 
 // 前向声明
@@ -124,12 +122,7 @@ void FLanguageOneModule::StartupModule()
 		FAssetTranslatorUI::ShowInfoNotification(FString::Printf(TEXT("已自动切换到 %s | Switched to %s"), *ServiceName, *ServiceName));
 	});
 
-	FGlobalTabmanager::Get()->RegisterNomadTabSpawner(
-		"LanguageOne",
-		FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&) { return SNew(SDockTab); })
-	)
-		.SetDisplayName(LOCTEXT("LanguageOneTab", "Switch Language"))
-		.SetMenuType(ETabSpawnerMenuType::Hidden);
+	FAssetTranslatorUI::RegisterTab();
 
 	// 注册全局快捷键处理器（在所有编辑器中都能工作）
 	if (FSlateApplication::IsInitialized())
@@ -197,7 +190,7 @@ void FLanguageOneModule::ShutdownModule()
 
 	FLanguageOneCommands::Unregister();
 
-	FGlobalTabmanager::Get()->UnregisterNomadTabSpawner("LanguageOne");
+	FAssetTranslatorUI::UnregisterTab();
 }
 
 void FLanguageOneModule::RegisterMenus()
@@ -321,12 +314,12 @@ void FLanguageOneModule::OnExtendContentBrowserAssetSelectionMenu(FMenuBuilder& 
 		// 添加资产翻译菜单项
 		MenuBuilder.AddMenuEntry(
 			LanguageOneText::PickText(TEXT("资产翻译 | Asset Translation")),
-			LanguageOneText::PickText(TEXT("打开资产翻译窗口，可选择翻译或还原 | Open the asset translation window to translate or restore\n\n支持： | Supported:\nString Table, Data Table, Widget Blueprint, Blueprint, Material, Texture")),
+			LanguageOneText::PickText(TEXT("在资产翻译面板里打开选中的资产 | Open the selected assets in the Asset Translation panel\n支持： | Supported:\nString Table, Data Table, Widget Blueprint, Blueprint")),
 			FSlateIcon(FLanguageOneStyle::GetStyleSetName(), "LanguageOne.TranslateCommentAction"),
 			FUIAction(
 				FExecuteAction::CreateLambda([SelectedAssets]()
 				{
-					FAssetTranslatorUI::ShowAssetTranslationTool(SelectedAssets);
+					FAssetTranslatorUI::OpenAssetTranslation(SelectedAssets);
 				}),
 				FCanExecuteAction::CreateLambda([SelectedAssets]()
 				{
@@ -363,9 +356,7 @@ void FLanguageOneModule::TranslateCurrentAsset()
 	{
 		UE_LOG(LogTemp, Warning, TEXT("No assets currently being edited"));
 		
-		FNotificationInfo Info(LanguageOneText::PickText(TEXT("没有打开的资产 | No assets are currently open")));
-		Info.ExpireDuration = 3.0f;
-		FSlateNotificationManager::Get().AddNotification(Info);
+		FAssetTranslatorUI::ShowInfoNotification(TEXT("没有打开的资产 | No assets are currently open"));
 		return;
 	}
 	
@@ -430,12 +421,7 @@ void FLanguageOneModule::SwitchLanguage()
 	// 检查 A 和 B 是否相同
 	if (LanguageACode == LanguageBCode)
 	{
-		FNotificationInfo Info(LanguageOneText::PickText(
-			TEXT("⚠️ 语言 A 和语言 B 相同！ | ⚠️ Language A and B are the same!\n请在设置中修改 | Please change one of them in the settings")
-		));
-		Info.ExpireDuration = 5.0f;
-		Info.bUseSuccessFailIcons = true;
-		FSlateNotificationManager::Get().AddNotification(Info);
+		FAssetTranslatorUI::ShowWarningNotification(TEXT("语言 A 和语言 B 相同，请在设置里改掉一个 | Language A and B are the same. Change one of them in the settings"));
 		return;
 	}
 
@@ -860,9 +846,8 @@ void FLanguageOneModule::TranslateSelectedNodes()
 					}),
 					FOnTranslationError::CreateLambda([IndexCapture](const FString& ErrorMessage)
 					{
-						FNotificationInfo Info(FText::FromString(LanguageOneText::Pick(TEXT("翻译失败： | Translation failed: ")) + LanguageOneText::Pick(ErrorMessage)));
-						Info.ExpireDuration = 5.0f;
-						FSlateNotificationManager::Get().AddNotification(Info);
+						// Each line is picked on its own, so the heading and the provider's message both follow the editor language.
+						FAssetTranslatorUI::ShowErrorNotification(FString(TEXT("注释翻译失败 | Comment translation failed\n")) + ErrorMessage);
 
 						UE_LOG(LogTemp, Error, TEXT("Translation %d failed: %s"), IndexCapture, *ErrorMessage);
 					})

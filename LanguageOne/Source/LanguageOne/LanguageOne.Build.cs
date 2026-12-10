@@ -77,7 +77,8 @@ public class LanguageOne : ModuleRules
 				"ContentBrowser",
 				"UMG",
 				"UMGEditor",
-				"StringTableEditor"
+				"StringTableEditor",
+				"WorkspaceMenuStructure"
 			}
 		);
 		

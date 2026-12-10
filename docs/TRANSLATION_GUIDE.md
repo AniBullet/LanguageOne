@@ -35,57 +35,40 @@ Translate text content in various UE assets.
 
 ### Translate Asset Content
 
-**Feature:** Batch translate text content in various UE assets using the Asset Translation Tool
+**Feature:** Batch translate the text in assets in the **Asset Translation panel** and see the result for each asset.
 
 **Supported Asset Types:**
-- **String Table** - Translate all string entries (original text preserved with zero-width markers)
+- **String Table** - Translate all string entries
 - **Data Table** - Translate text fields
 - **Widget Blueprint** - Translate UI widget text
 - **Blueprint** - Translate variable descriptions, function comments, node comments
-- **Other Assets** - Translate asset metadata
+- Material, Texture, Mesh and other assets are **not supported**: they are marked "Unsupported" in the list and never processed
 
-**How to Use:**
-1. Select assets in Content Browser (multi-select supported)
-2. Right-click on assets
-3. Choose "Asset Translation | 资产翻译"
-4. **Asset Translation Tool Window** opens
+**Opening the panel:**
+- Menu `Tools > Asset Translation`
+- Or select assets in the Content Browser (multi-select supported) → right-click → "Asset Translation | 资产翻译"; the selection appears in the panel's list
+- The panel is a dockable tab. You can also drag assets from the Content Browser into the list, or use "Add" at the top left to add the current selection
 
-**Asset Translation Tool Window Features:**
-
-The tool window displays:
-- 📦 **Processable Assets**: Number of supported assets
-- ⚠ **Unsupported Assets**: Automatically filtered out (e.g., unsupported asset types)
-- 💡 **Real-time Tips**: Current operation hints
+**What the panel shows:**
+- **Summary bar**: progress of the current operation (counted in text entries returned), target language and translation service, and Done / Failed / Unsupported filters
+- **Asset list**: status, name and this run's result for each asset (e.g. "12 translated, 1 failed"), with the failure reason in the tooltip; double-click opens the asset, right-click shows it in the Content Browser or removes it from the list
+- **Banner**: after an operation, reminds you the assets are not saved yet and offers to save them; shows the last failure reason if anything failed
 
 **Available Operations:**
 
-| Button | Function | Use Case |
-|--------|----------|----------|
-| **🌐 Translate** | Smart batch translation, auto-completes untranslated parts | Main action button |
-| **🔄 Restore** | Remove translation, restore to original | When restoration needed |
-| **🗑️ Clear Original** | Permanently delete original text, keep only translation (dangerous) | After confirming translation quality |
-| **Close** | Manually close tool window | After completing operations |
+| Button | Function |
+|--------|----------|
+| **Translate N assets** | Translates every supported asset again from the original; existing translations are replaced |
+| **Restore** | Removes the translation and restores the original; untranslated text is left alone and no requests are sent |
+| **More → Clear Original…** | Keeps the translation only and deletes the original (cannot be undone; asks first) |
 
-**Smart Behavior of Translate Button:**
-- ✅ **All Untranslated** → Start translating all assets
-- ✅ **Mixed State** → Smart handling: translates only untranslated text, skips or fixes format for translated text
-- ✅ **Translated State** → Checks and fixes format
-
-**Progress Display:**
-The tool window bottom shows real-time progress:
-- ✓ **Success**: Successfully processed assets
-- ✗ **Failed**: Failed asset count
-- ⚠ **Unsupported**: Unsupported asset count (fixed value)
-
-After completion, shows summary like:
-- "✓ Completed! 5 assets processed successfully"
+> The plugin cannot reliably tell whether a piece of text was translated before, so Translate skips nothing: it always translates again from the original.
 
 **Technical Details:**
-- **Bilingual Format**: Uses `Translation\n---\nOriginal` format, original marked with zero-width characters (`ZWSP+ZWNJ...ZWSP+ZWJ`)
+- **Bilingual Format**: Uses `Translation\n---\nOriginal` format (translation above or below, as set in settings)
 - **Data Table** auto-detects `FText` fields and `FString` fields containing `text`, `desc`, `comment` keywords
 - **Widget Blueprint** supports `UTextBlock`, `UEditableText`, `UButton`, `UCheckBox`, etc.
 - **Blueprint** uses safe metadata access, avoiding crashes with special blueprint types like ControlRig
-- **Real-time Status Detection**: Tool detects asset translation status in real-time, recognizes external modifications correctly
 
 ---
 
@@ -172,9 +155,8 @@ Original English comment
 ```
 
 **Technical Notes:**
-- Original text marked with zero-width characters (`ZWSP+ZWNJ...ZWSP+ZWJ`), invisible but programmatically detectable
-- `---` serves as visible separator for readability
-- Can toggle display order anytime using "Translate/Toggle" button
+- `---` is the separator the plugin uses to tell the translation from the original
+- Whether the translation goes above or below is set by the "Position" setting
 - Use "Restore" button to revert to pure original text
 - Use "Clear Original" button to permanently delete original markers
 
@@ -239,23 +221,21 @@ Can translate UE official sample assets to help understand examples
 ### 8. Customize Shortcuts
 `Edit > Editor Preferences > Keyboard Shortcuts > Search LanguageOne`
 
-### 9. Smart Tool Window
-The Asset Translation Tool intelligently handles mixed selections and provides clear feedback
+### 9. Asset Translation Panel
+Open it from `Tools > Asset Translation`; it docks like any editor tab and keeps the result of the last operation for each asset
 
-### 10. View Translation Progress
-Batch translation displays beautiful progress window with real-time status
+### 10. See Why Something Failed
+Each asset's row shows how many entries were translated or failed; hover it for the failure reason
 
-### 11. Smart Mixed State Handling
-When selecting both translated and untranslated assets, clicking "Translate/Toggle":
-- Tool auto-classifies: untranslated → translate, translated → toggle display
-- Shows notification with operation details like "Mixed state: 2 toggled, 3 translated"
+### 11. Restore Only Restores
+Restore never translates: entries without a translation are left as they are
 
 ### 12. Safe Use of Clear Original
 "Clear Original" button permanently deletes original markers:
 - ⚠️ **Dangerous Operation**: Irreversible, use with caution
 - Confirm translation quality before use
 - Suitable for final release cleanup to reduce file size
-- Double confirmation dialog appears on click
+- A confirmation dialog appears on click
 
 ---
 
@@ -286,8 +266,8 @@ When selecting both translated and untranslated assets, clicking "Translate/Togg
 - Keep original for reference
 
 **Q: Can't restore after asset translation?**
-- v1.4+ preserves original text by default (using zero-width markers)
-- Can restore anytime using "Restore" button in tool window
+- Translation keeps the original text
+- Restore anytime with the "Restore" button in the Asset Translation panel
 - Only irreversible after using "Clear Original" function
 - Recommend version control for important assets
 
@@ -296,19 +276,16 @@ When selecting both translated and untranslated assets, clicking "Translate/Togg
 - Data Table (text fields)
 - Widget Blueprint (UI widget text)
 - Blueprint (variable descriptions, comments)
-- Other asset description info
 
 **Q: Will original text show in-game after translation?**
-- No! Original text marked with zero-width characters, invisible to game
-- Can control display order with "Translation Above" setting
-- Can toggle display anytime with "Translate/Toggle" button
-- To completely remove original, use "Clear Original" function
+- Yes. Translated text is "translation + separator + original", and the game shows all of it
+- The "Position" setting decides whether the translation is above or below
+- To keep only the translation before release, use "Clear Original" (cannot be undone)
 
 **Q: How are unsupported assets handled?**
-- Tool automatically filters out unsupported assets
-- Unsupported asset count displayed fixed in progress bar
-- Only supported assets processed, progress calculated from supported count
-- Unsupported types include: Texture, Material, Sound, and other non-text assets
+- They stay in the list marked "Unsupported" and are skipped by Translate, Restore and Clear Original
+- "Add → Remove unsupported assets" takes them out of the list
+- Unsupported types include Material, Texture, Mesh, Sound and other assets without translatable text
 
 ---
 
