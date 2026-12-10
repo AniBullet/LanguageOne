@@ -44,8 +44,8 @@ namespace LanguageOneStringTableHelper
 	{
 		StringTableData->EnumerateKeysAndSourceStrings([&OutKeys](const FTextKey& InKey, const FString& InSourceString) -> bool
 		{
-			// UE 5.7+ 使用 ToString(), 旧版本使用 GetChars()
-#if (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 7)
+			// GetChars() 自 5.5 起弃用，5.5+ 改用 ToString()
+#if (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 5)
 			OutKeys.Add(InKey.ToString());
 #else
 			OutKeys.Add(FString(InKey.GetChars()));
