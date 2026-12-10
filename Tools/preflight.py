@@ -118,7 +118,7 @@ def check_source_tree(uplugin):
         # format: "Printf(bChinese ? TEXT(...) : TEXT(...), ...)" does not compile.
         for match in re.finditer(r"\bPrintf\((?!\s*TEXT\()|\bUE_LOG\([^,()]+,[^,()]+,(?!\s*TEXT\()", text):
             fail(f"Printf / UE_LOG need a TEXT(\"...\") literal as their format: {relative}:{text.count(chr(10), 0, match.start()) + 1}")
-        if "\t" not in text and path.suffix in (".h", ".cpp") and len(text.splitlines()) > 5:
+        if "\t" not in text and path.suffix in (".h", ".cpp") and re.search(r"(?m)^ {4}\S", text):
             notes.append(f"indented with spaces, the rest uses tabs: {relative}")
 
     # Release notes live in CHANGELOG.md, or (older layout) in every docs/*.md that keeps a "### vX.Y" history.
