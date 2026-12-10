@@ -72,6 +72,12 @@ jobs:
         shell: pwsh
         run: .\Package.ps1
 
+      # 发布前再查一遍 zip：结构、Fab 必备的四项、EngineVersion 和文件名一致。不过就不发布
+      - name: Pre-flight the packages
+        if: steps.ver.outputs.release == 'true'
+        shell: bash
+        run: python Tools/preflight.py --zips Packages/Release
+
       - name: Create GitHub Release
         if: steps.ver.outputs.release == 'true'
         shell: bash
