@@ -4,6 +4,7 @@
 #include "AssetTranslator.h"
 #include "LanguageOneCompatibility.h"
 #include "LanguageOneSettings.h"
+#include "LanguageOneText.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/SWindow.h"
 #include "Widgets/Layout/SBorder.h"
@@ -71,7 +72,7 @@ void STranslationProgressWindow::Construct(const FArguments& InArgs, int32 InTot
 				.VAlign(VAlign_Center)
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("🌐 翻译进度 | Translation Progress")))
+					.Text(LanguageOneText::PickText(TEXT("🌐 翻译进度 | Translation Progress")))
 					.Font(FAppStyle::GetFontStyle("HeadingLarge"))
 				]
 			]
@@ -136,7 +137,7 @@ void STranslationProgressWindow::Construct(const FArguments& InArgs, int32 InTot
 						.AutoHeight()
 						[
 							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("✓ 成功")))
+							.Text(LanguageOneText::PickText(TEXT("✓ 成功 | ✓ Succeeded")))
 							.Font(FAppStyle::GetFontStyle("SmallText"))
 							.ColorAndOpacity(FLinearColor(0.6f, 0.6f, 0.6f, 1.0f))
 							.Justification(ETextJustify::Center)
@@ -168,7 +169,7 @@ void STranslationProgressWindow::Construct(const FArguments& InArgs, int32 InTot
 						.AutoHeight()
 						[
 							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("✗ 失败")))
+							.Text(LanguageOneText::PickText(TEXT("✗ 失败 | ✗ Failed")))
 							.Font(FAppStyle::GetFontStyle("SmallText"))
 							.ColorAndOpacity(FLinearColor(0.6f, 0.6f, 0.6f, 1.0f))
 							.Justification(ETextJustify::Center)
@@ -200,7 +201,7 @@ void STranslationProgressWindow::Construct(const FArguments& InArgs, int32 InTot
 						.AutoHeight()
 						[
 							SNew(STextBlock)
-							.Text(FText::FromString(TEXT("⚠ 不支持")))
+							.Text(LanguageOneText::PickText(TEXT("⚠ 不支持 | ⚠ Unsupported")))
 							.Font(FAppStyle::GetFontStyle("SmallText"))
 							.ColorAndOpacity(FLinearColor(0.6f, 0.6f, 0.6f, 1.0f))
 							.Justification(ETextJustify::Center)
@@ -233,7 +234,7 @@ void STranslationProgressWindow::Construct(const FArguments& InArgs, int32 InTot
 					.AutoHeight()
 					[
 						SNew(STextBlock)
-						.Text(FText::FromString(TEXT("📄 当前处理 | Current Item:")))
+						.Text(LanguageOneText::PickText(TEXT("📄 当前处理 | Current Item:")))
 						.Font(FAppStyle::GetFontStyle("SmallFontBold"))
 						.ColorAndOpacity(FLinearColor(0.7f, 0.7f, 0.7f, 1.0f))
 					]
@@ -357,21 +358,19 @@ FText STranslationProgressWindow::GetProgressText() const
 {
 	if (bIsComplete)
 	{
-		return FText::FromString(FString::Printf(
-			TEXT("✓ %s完成 | Completed: %d/%d 项 | %d/%d items"),
-			*OperationName, CurrentItems, TotalItems, CurrentItems, TotalItems
-		));
+		return FText::FromString(LanguageOneText::IsChineseEditor()
+			? FString::Printf(TEXT("✓ %s完成：%d/%d 项"), *OperationName, CurrentItems, TotalItems)
+			: FString::Printf(TEXT("✓ Completed: %d/%d items"), CurrentItems, TotalItems));
 	}
 	else if (bIsFailed)
 	{
-		return FText::FromString(FString::Printf(TEXT("✗ %s失败 | Operation Failed"), *OperationName));
+		return LanguageOneText::PickText(FString::Printf(TEXT("✗ %s失败 | ✗ Operation failed"), *OperationName));
 	}
 	else
 	{
-		return FText::FromString(FString::Printf(
-			TEXT("⏳ 正在%s | Processing: %d/%d"),
-			*OperationName, CurrentItems, TotalItems
-		));
+		return FText::FromString(LanguageOneText::IsChineseEditor()
+			? FString::Printf(TEXT("⏳ 正在%s：%d/%d"), *OperationName, CurrentItems, TotalItems)
+			: FString::Printf(TEXT("⏳ Processing: %d/%d"), CurrentItems, TotalItems));
 	}
 }
 
@@ -383,30 +382,30 @@ FText STranslationProgressWindow::GetStatusText() const
 		if (SuccessItems > 0 && FailedItems > 0)
 		{
 			// 部分成功
-			return FText::FromString(FString::Printf(
-				TEXT("✓ 完成！成功 %d 个，失败 %d 个 | Completed! %d succeeded, %d failed"),
+			return LanguageOneText::PickText(FString::Printf(
+				TEXT("✓ 完成！成功 %d 个，失败 %d 个 | ✓ Completed! %d succeeded, %d failed"),
 				SuccessItems, FailedItems, SuccessItems, FailedItems));
 		}
 		else if (SuccessItems > 0)
 		{
 			// 全部成功
-			return FText::FromString(FString::Printf(
-				TEXT("✓ 完成！已成功处理 %d 个资产 | Completed! %d assets processed successfully"),
+			return LanguageOneText::PickText(FString::Printf(
+				TEXT("✓ 完成！已成功处理 %d 个资产 | ✓ Completed! %d assets processed successfully"),
 				SuccessItems, SuccessItems));
 		}
 		else if (FailedItems > 0)
 		{
 			// 全部失败
-			return FText::FromString(FString::Printf(
-				TEXT("✗ %d 个资产处理失败 | %d assets failed"),
+			return LanguageOneText::PickText(FString::Printf(
+				TEXT("✗ %d 个资产处理失败 | ✗ %d assets failed"),
 				FailedItems, FailedItems));
 		}
 		
-		return FText::FromString(TEXT("✓ 操作完成 | Operation completed"));
+		return LanguageOneText::PickText(TEXT("✓ 操作完成 | Operation completed"));
 	}
 	else if (bIsFailed)
 	{
-		return FText::FromString(FString::Printf(TEXT("❌ 错误 | Error: %s"), *ErrorMessage));
+		return FText::FromString(LanguageOneText::Pick(TEXT("❌ 错误： | ❌ Error: ")) + LanguageOneText::Pick(ErrorMessage));
 	}
 	else if (!CurrentItemName.IsEmpty())
 	{
@@ -414,7 +413,7 @@ FText STranslationProgressWindow::GetStatusText() const
 	}
 	else
 	{
-		return FText::FromString(TEXT("⏳ 准备中... | Preparing..."));
+		return LanguageOneText::PickText(TEXT("⏳ 准备中... | Preparing..."));
 	}
 }
 
@@ -445,16 +444,15 @@ void FAssetTranslatorUI::ShowTranslationConfirmDialog(
 	}
 	if (SelectedAssets.Num() > 10)
 	{
-		AssetListText += FString::Printf(TEXT("  ... 还有 %d 个资产 | and %d more assets\n"), 
-			SelectedAssets.Num() - 10, SelectedAssets.Num() - 10);
+		AssetListText += LanguageOneText::Pick(FString::Printf(TEXT("  ... 还有 %d 个资产 | ... and %d more assets"), 
+			SelectedAssets.Num() - 10, SelectedAssets.Num() - 10)) + TEXT("\n");
 	}
 
 	// 创建对话框内容
-	FText DialogTitle = FText::FromString(TEXT("确认翻译 | Confirm Translation"));
-	FText DialogMessage = FText::FromString(FString::Printf(
-		TEXT("准备翻译以下 %d 个资产：\nPrepare to translate %d assets:\n\n%s\n⚠️ 提示：翻译会直接修改资产内容，建议先备份！\n⚠️ Note: Translation will modify assets directly. Backup recommended!"),
-		SelectedAssets.Num(), SelectedAssets.Num(), *AssetListText
-	));
+	FText DialogTitle = LanguageOneText::PickText(TEXT("确认翻译 | Confirm Translation"));
+	FText DialogMessage = FText::FromString(LanguageOneText::IsChineseEditor()
+		? FString::Printf(TEXT("准备翻译以下 %d 个资产：\n\n%s\n⚠️ 提示：翻译会直接修改资产内容，建议先备份！"), SelectedAssets.Num(), *AssetListText)
+		: FString::Printf(TEXT("About to translate %d assets:\n\n%s\n⚠️ Note: Translation modifies the assets directly. Back up first!"), SelectedAssets.Num(), *AssetListText));
 
 	// 创建自定义对话框窗口
 	TSharedRef<SWindow> ConfirmWindow = SNew(SWindow)
@@ -516,7 +514,7 @@ void FAssetTranslatorUI::ShowTranslationConfirmDialog(
 			.Padding(0, 0, 8, 0)
 			[
 				SNew(SButton)
-				.Text(FText::FromString(TEXT("取消 | Cancel")))
+				.Text(LanguageOneText::PickText(TEXT("取消 | Cancel")))
 				.HAlign(HAlign_Center)
 				.ContentPadding(FMargin(24, 6))
 				.OnClicked_Lambda([ConfirmWindow, OnCancel]() -> FReply
@@ -535,7 +533,7 @@ void FAssetTranslatorUI::ShowTranslationConfirmDialog(
 			.AutoWidth()
 			[
 				SNew(SButton)
-				.Text(FText::FromString(TEXT("✓ 开始翻译 | Start Translation")))
+				.Text(LanguageOneText::PickText(TEXT("✓ 开始翻译 | Start Translation")))
 				.HAlign(HAlign_Center)
 				.ContentPadding(FMargin(24, 6))
 				.ButtonStyle(FAppStyle::Get(), "PrimaryButton")
@@ -570,16 +568,15 @@ void FAssetTranslatorUI::ShowClearOriginalConfirmDialog(
 	}
 	if (SelectedAssets.Num() > 10)
 	{
-		AssetListText += FString::Printf(TEXT("  ... 还有 %d 个资产 | and %d more assets\n"), 
-			SelectedAssets.Num() - 10, SelectedAssets.Num() - 10);
+		AssetListText += LanguageOneText::Pick(FString::Printf(TEXT("  ... 还有 %d 个资产 | ... and %d more assets"), 
+			SelectedAssets.Num() - 10, SelectedAssets.Num() - 10)) + TEXT("\n");
 	}
 
 	// 创建对话框内容
-	FText DialogTitle = FText::FromString(TEXT("确认清除原文 | Confirm Clear Original Text"));
-	FText DialogMessage = FText::FromString(FString::Printf(
-		TEXT("准备清除以下 %d 个资产中的原文：\nPrepare to clear original text from %d assets:\n\n%s\n⚠️ 警告：清除原文后，原文将无法还原！\n⚠️ Warning: Original text cannot be restored after clearing!"),
-		SelectedAssets.Num(), SelectedAssets.Num(), *AssetListText
-	));
+	FText DialogTitle = LanguageOneText::PickText(TEXT("确认清除原文 | Confirm Clear Original Text"));
+	FText DialogMessage = FText::FromString(LanguageOneText::IsChineseEditor()
+		? FString::Printf(TEXT("准备清除以下 %d 个资产中的原文：\n\n%s\n⚠️ 警告：清除原文后，原文将无法还原！"), SelectedAssets.Num(), *AssetListText)
+		: FString::Printf(TEXT("About to clear the original text from %d assets:\n\n%s\n⚠️ Warning: The original text cannot be restored afterwards!"), SelectedAssets.Num(), *AssetListText));
 
 	// 创建自定义对话框窗口
 	TSharedRef<SWindow> ConfirmWindow = SNew(SWindow)
@@ -641,7 +638,7 @@ void FAssetTranslatorUI::ShowClearOriginalConfirmDialog(
 			.Padding(0, 0, 8, 0)
 			[
 				SNew(SButton)
-				.Text(FText::FromString(TEXT("取消 | Cancel")))
+				.Text(LanguageOneText::PickText(TEXT("取消 | Cancel")))
 				.HAlign(HAlign_Center)
 				.ContentPadding(FMargin(24, 6))
 				.OnClicked_Lambda([ConfirmWindow, OnCancel]() -> FReply
@@ -660,7 +657,7 @@ void FAssetTranslatorUI::ShowClearOriginalConfirmDialog(
 			.AutoWidth()
 			[
 				SNew(SButton)
-				.Text(FText::FromString(TEXT("⚠ 确认清除 | Confirm Clear")))
+				.Text(LanguageOneText::PickText(TEXT("⚠ 确认清除 | Confirm Clear")))
 				.HAlign(HAlign_Center)
 				.ContentPadding(FMargin(24, 6))
 				.ButtonStyle(FAppStyle::Get(), "ErrorButton")
@@ -685,7 +682,7 @@ TSharedPtr<STranslationProgressWindow> FAssetTranslatorUI::ShowTranslationProgre
 	CloseTranslationProgress();
 
 	ProgressWindow = SNew(SWindow)
-		.Title(FText::FromString(TEXT("🌐 翻译进度 | Translation Progress")))
+		.Title(LanguageOneText::PickText(TEXT("🌐 翻译进度 | Translation Progress")))
 		.ClientSize(FVector2D(700, 350))  // 增加大小以显示更多信息
 		.AutoCenter(EAutoCenter::PreferredWorkArea)
 		.SupportsMaximize(false)
@@ -713,8 +710,8 @@ void FAssetTranslatorUI::CloseTranslationProgress()
 
 void FAssetTranslatorUI::ShowTranslationCompleteNotification(int32 SuccessCount, int32 TotalCount)
 {
-	FNotificationInfo Info(FText::FromString(FString::Printf(
-		TEXT("✓ 翻译完成！成功 %d/%d | Translation completed! %d/%d successful"),
+	FNotificationInfo Info(LanguageOneText::PickText(FString::Printf(
+		TEXT("✓ 翻译完成！成功 %d/%d | ✓ Translation completed! %d/%d successful"),
 		SuccessCount, TotalCount, SuccessCount, TotalCount
 	)));
 	Info.ExpireDuration = 5.0f;
@@ -725,9 +722,7 @@ void FAssetTranslatorUI::ShowTranslationCompleteNotification(int32 SuccessCount,
 
 void FAssetTranslatorUI::ShowErrorNotification(const FString& Message)
 {
-	FNotificationInfo Info(FText::FromString(FString::Printf(
-		TEXT("✗ 错误 | Error: %s"), *Message
-	)));
+	FNotificationInfo Info(FText::FromString(LanguageOneText::Pick(TEXT("✗ 错误： | ✗ Error: ")) + LanguageOneText::Pick(Message)));
 	Info.ExpireDuration = 5.0f;
 	Info.bUseSuccessFailIcons = true;
 	FSlateNotificationManager::Get().AddNotification(Info);
@@ -735,14 +730,14 @@ void FAssetTranslatorUI::ShowErrorNotification(const FString& Message)
 
 void FAssetTranslatorUI::ShowInfoNotification(const FString& Message)
 {
-	FNotificationInfo Info(FText::FromString(Message));
+	FNotificationInfo Info(LanguageOneText::PickText(Message));
 	Info.ExpireDuration = 3.0f;
 	FSlateNotificationManager::Get().AddNotification(Info);
 }
 
 void FAssetTranslatorUI::ShowWarningNotification(const FString& Message)
 {
-	FNotificationInfo Info(FText::FromString(Message));
+	FNotificationInfo Info(LanguageOneText::PickText(Message));
 	Info.ExpireDuration = 5.0f;
 	Info.bFireAndForget = true;
 	Info.bUseThrobber = false;
@@ -807,14 +802,14 @@ void FAssetTranslatorUI::ShowAssetTranslationTool(const TArray<FAssetData>& Sele
 	FText DialogTitle;
 	if (UnsupportedAssets.Num() > 0)
 	{
-		DialogTitle = FText::FromString(FString::Printf(
-			TEXT("资产翻译 | Asset Translation (支持 %d / 总共 %d | %d / %d total)"), 
+		DialogTitle = LanguageOneText::PickText(FString::Printf(
+			TEXT("资产翻译（支持 %d / 总共 %d） | Asset Translation (%d of %d supported)"), 
 			SupportedAssets.Num(), SelectedAssets.Num(), SupportedAssets.Num(), SelectedAssets.Num()));
 	}
 	else
 	{
-		DialogTitle = FText::FromString(FString::Printf(
-			TEXT("资产翻译 | Asset Translation (%d 个资产 | %d assets)"), 
+		DialogTitle = LanguageOneText::PickText(FString::Printf(
+			TEXT("资产翻译（%d 个资产） | Asset Translation (%d assets)"), 
 			SupportedAssets.Num(), SupportedAssets.Num()));
 	}
 	
@@ -848,7 +843,7 @@ void FAssetTranslatorUI::ShowAssetTranslationTool(const TArray<FAssetData>& Sele
 			.VAlign(VAlign_Center)
 			[
 				SNew(STextBlock)
-				.Text(FText::FromString(TEXT("🌐 资产翻译 | Asset Translation")))
+				.Text(LanguageOneText::PickText(TEXT("🌐 资产翻译 | Asset Translation")))
 							.Font(FAppStyle::GetFontStyle("HeadingLarge"))
 				.Justification(ETextJustify::Left)
 			]
@@ -889,13 +884,13 @@ void FAssetTranslatorUI::ShowAssetTranslationTool(const TArray<FAssetData>& Sele
 						if (UnsupportedAssets.Num() > 0)
 						{
 							return FString::Printf(
-								TEXT("📦 可处理资产：%d 个  |  ⚠ 不支持：%d 个"),
+								LanguageOneText::IsChineseEditor() ? TEXT("📦 可处理资产：%d 个    ⚠ 不支持：%d 个") : TEXT("📦 Supported assets: %d    ⚠ Unsupported: %d"),
 								SupportedAssets.Num(), UnsupportedAssets.Num());
 						}
 						else
 						{
 							return FString::Printf(
-								TEXT("📦 可处理资产：%d 个"),
+								LanguageOneText::IsChineseEditor() ? TEXT("📦 可处理资产：%d 个") : TEXT("📦 Supported assets: %d"),
 								SupportedAssets.Num());
 						}
 					}()))
@@ -910,7 +905,7 @@ void FAssetTranslatorUI::ShowAssetTranslationTool(const TArray<FAssetData>& Sele
 				.Padding(0, 8, 0, 0)
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("💡 提示：点击按钮执行操作，进度条将显示处理结果")))
+					.Text(LanguageOneText::PickText(TEXT("💡 提示：点击按钮执行操作，进度条将显示处理结果 | 💡 Tip: click a button to run it. The progress bar shows the result.")))
 					.Font(FAppStyle::GetFontStyle("SmallText"))
 					.ColorAndOpacity(FLinearColor(0.7f, 0.7f, 0.7f, 1.0f))
 					.Justification(ETextJustify::Center)
@@ -961,11 +956,11 @@ void FAssetTranslatorUI::ShowAssetTranslationTool(const TArray<FAssetData>& Sele
 				.Padding(0, 0, 8, 0)
 				[
 					SNew(SButton)
-					.Text(FText::FromString(TEXT("✨ 翻译 | Translate")))
+					.Text(LanguageOneText::PickText(TEXT("✨ 翻译 | Translate")))
 					.HAlign(HAlign_Center)
 					.ContentPadding(FMargin(32, 10))
 					.ButtonStyle(FAppStyle::Get(), "PrimaryButton")
-					.ToolTipText(FText::FromString(TEXT("翻译所有选中的资产（自动跳过已翻译部分） | Translate all selected assets (skip already translated parts)")))
+					.ToolTipText(LanguageOneText::PickText(TEXT("翻译所有选中的资产（自动跳过已翻译部分） | Translate all selected assets (skip already translated parts)")))
 					.OnClicked_Lambda([SupportedAssets]() -> FReply
 					{
 						// 检查是否正在处理
@@ -997,11 +992,11 @@ void FAssetTranslatorUI::ShowAssetTranslationTool(const TArray<FAssetData>& Sele
 				.FillWidth(1.0f)
 				[
 					SNew(SButton)
-					.Text(FText::FromString(TEXT("↩ 还原 | Restore")))
+					.Text(LanguageOneText::PickText(TEXT("↩ 还原 | Restore")))
 					.HAlign(HAlign_Center)
 					.ContentPadding(FMargin(32, 10))
 					.ButtonStyle(FAppStyle::Get(), "Button")
-					.ToolTipText(FText::FromString(TEXT("还原存在翻译的资产，移除翻译内容，恢复原文 | Restore assets with translation, remove translations, restore original text")))
+					.ToolTipText(LanguageOneText::PickText(TEXT("还原存在翻译的资产，移除翻译内容，恢复原文 | Restore assets with translation, remove translations, restore original text")))
 					.OnClicked_Lambda([SupportedAssets]() -> FReply
 					{
 						// 检查是否正在处理
@@ -1036,12 +1031,12 @@ void FAssetTranslatorUI::ShowAssetTranslationTool(const TArray<FAssetData>& Sele
 				.Padding(0, 0, 8, 0)
 				[
 					SNew(SButton)
-					.Text(FText::FromString(TEXT("🗑 清除原文 | Clear Original")))
+					.Text(LanguageOneText::PickText(TEXT("🗑 清除原文 | Clear Original")))
 					.HAlign(HAlign_Center)
 					.ContentPadding(FMargin(32, 10))
 					.ButtonStyle(FAppStyle::Get(), "Button")
 					.ForegroundColor(FLinearColor(1.0f, 0.3f, 0.3f, 1.0f))  // 红色文字
-					.ToolTipText(FText::FromString(TEXT("⚠️ 清除原文，只保留译文（不可还原）| Clear original text, keep translation only (irreversible)")))
+					.ToolTipText(LanguageOneText::PickText(TEXT("⚠️ 清除原文，只保留译文（不可还原） | ⚠️ Clear original text, keep translation only (irreversible)")))
 					.OnClicked_Lambda([SupportedAssets]() -> FReply
 					{
 						// 重置进度组件（确保进度条被重置）
@@ -1061,11 +1056,11 @@ void FAssetTranslatorUI::ShowAssetTranslationTool(const TArray<FAssetData>& Sele
 				.FillWidth(1.0f)
 				[
 					SNew(SButton)
-					.Text(FText::FromString(TEXT("✖ 关闭 | Close")))
+					.Text(LanguageOneText::PickText(TEXT("✖ 关闭 | Close")))
 					.HAlign(HAlign_Center)
 					.ContentPadding(FMargin(32, 10))
 					.ButtonStyle(FAppStyle::Get(), "Button")
-					.ToolTipText(FText::FromString(TEXT("关闭工具窗口 | Close tool window")))
+					.ToolTipText(LanguageOneText::PickText(TEXT("关闭工具窗口 | Close tool window")))
 					.OnClicked_Lambda([]() -> FReply
 					{
 						if (ToolWindow.IsValid())
