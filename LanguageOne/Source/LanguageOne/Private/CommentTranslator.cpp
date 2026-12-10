@@ -997,7 +997,7 @@ void FCommentTranslator::TranslateWithBaidu(const FString& SourceText, const FSt
 	
 	if (Settings->BaiduAppId.IsEmpty() || Settings->BaiduSecretKey.IsEmpty())
 	{
-		OnError.ExecuteIfBound(TEXT("请先在编辑器设置中配置百度翻译 APP ID 和密钥\nPlease configure Baidu Translation APP ID and Secret Key in Editor Settings"));
+		OnError.ExecuteIfBound(TEXT("请先在编辑器设置中配置百度翻译 APP ID 和密钥 | Please configure Baidu Translation APP ID and Secret Key in Editor Settings"));
 		return;
 	}
 
@@ -1063,7 +1063,7 @@ void FCommentTranslator::TranslateWithGoogle(const FString& SourceText, const FS
 	
 	if (Settings->GoogleApiKey.IsEmpty())
 	{
-		OnError.ExecuteIfBound(TEXT("请先在编辑器设置中配置 Google API 密钥\nPlease configure Google API Key in Editor Settings"));
+		OnError.ExecuteIfBound(TEXT("请先在编辑器设置中配置 Google API 密钥 | Please configure Google API Key in Editor Settings"));
 		return;
 	}
 
@@ -1130,7 +1130,7 @@ void FCommentTranslator::TranslateWithCustom(const FString& SourceText, const FS
 	
 	if (Settings->CustomApiUrl.IsEmpty())
 	{
-		OnError.ExecuteIfBound(TEXT("请先在编辑器设置中配置自定义 API 地址\nPlease configure Custom API URL in Editor Settings"));
+		OnError.ExecuteIfBound(TEXT("请先在编辑器设置中配置自定义 API 地址 | Please configure Custom API URL in Editor Settings"));
 		return;
 	}
 
