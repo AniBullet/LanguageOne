@@ -1,0 +1,17 @@
+name: CI
+
+# 不需要引擎的检查，每次提交和 PR 都跑：描述文件、更新记录、文件命名和路径，以及打包脚本能否产出合格的 zip。
+# 引擎侧编译在本地用 BuildAllEngines.ps1 验证（见 docs/RELEASING.md）。
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package and pre-flight
+        shell: pwsh
+        run: ./Package.ps1

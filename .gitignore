@@ -76,3 +76,6 @@ DerivedDataCache/*
 # Package output
 Packages/Release/*
 *.zip
+
+# Dev.ps1 remembers the test project here
+.dev-project

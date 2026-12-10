@@ -1,137 +1,108 @@
-# LanguageOne Multi-Version Package Script
-# Create separate packages for each engine version for Fab approval
+# LanguageOne: package one zip per engine version for Fab, plus the release pre-flight.
+#
+#   .\Package.ps1                      every supported engine version
+#   .\Package.ps1 -Versions 5.7,5.8    only these
+#
+# Each zip holds one LanguageOne folder (what Fab expects) whose .uplugin carries that EngineVersion.
+# Runs on Windows PowerShell 5.1 and on pwsh (Windows, macOS, Linux).
 
 param(
-    [string]$OutputDir = "Packages\Release"
+    [string]$OutputDir = "Packages/Release",
+    [string[]]$Versions = @("5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9")
 )
+
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $PluginName = "LanguageOne"
-$PluginSourceDir = "LanguageOne"
+$Root = $PSScriptRoot
+$PluginDir = Join-Path $Root $PluginName
+$OutputPath = if ([System.IO.Path]::IsPathRooted($OutputDir)) { $OutputDir } else { Join-Path $Root $OutputDir }
 
-# Supported engine versions
-$EngineVersions = @(
-    @{ Version = "5.1"; VersionString = "5.1.0" },
-    @{ Version = "5.2"; VersionString = "5.2.0" },
-    @{ Version = "5.3"; VersionString = "5.3.0" },
-    @{ Version = "5.4"; VersionString = "5.4.0" },
-    @{ Version = "5.5"; VersionString = "5.5.0" },
-    @{ Version = "5.6"; VersionString = "5.6.0" },
-    @{ Version = "5.7"; VersionString = "5.7.0" },
-    @{ Version = "5.8"; VersionString = "5.8.0" },
-    @{ Version = "5.9"; VersionString = "5.9.0" }
-)
+# The order is the upload order on Fab; the index in the file name stays stable when a new version is appended.
+$AllVersions = @("5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9")
+# powershell -File passes "5.7,5.8" as one string
+$Wanted = @($Versions -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$Unknown = @($Wanted | Where-Object { $AllVersions -notcontains $_ })
+if ($Unknown.Count -gt 0) {
+    Write-Host "Unknown engine version(s): $($Unknown -join ', '). Supported: $($AllVersions -join ', ')" -ForegroundColor Red
+    exit 1
+}
 
-Write-Host "================================================" -ForegroundColor Cyan
-Write-Host " LanguageOne Multi-Version Package Script" -ForegroundColor Cyan
-Write-Host "================================================" -ForegroundColor Cyan
-Write-Host ""
+$Utf8NoBom = New-Object System.Text.UTF8Encoding $false
+$UpluginPath = Join-Path $PluginDir "$PluginName.uplugin"
+$UpluginText = [System.IO.File]::ReadAllText($UpluginPath, $Utf8NoBom)
+$PluginVersion = ($UpluginText | ConvertFrom-Json).VersionName
+if ($UpluginText -notmatch '(?m)^\{\s*$') {
+    Write-Host "$PluginName.uplugin: expected the opening brace on a line of its own" -ForegroundColor Red
+    exit 1
+}
 
-# Read original uplugin file
-$UpluginPath = "$PluginSourceDir\$PluginName.uplugin"
-$OriginalUplugin = Get-Content $UpluginPath -Raw -Encoding UTF8 | ConvertFrom-Json
-$PluginVersion = $OriginalUplugin.VersionName
-
-# The release notes come from the "### vX.Y" section of each usage guide (see docs/RELEASING.md).
-# Only check here; the sections are written by hand.
-Write-Host "Packaging v$PluginVersion" -ForegroundColor Cyan
-Get-ChildItem "docs" -Filter "*.md" | Where-Object { (Get-Content $_.FullName -Raw -Encoding UTF8) -match "(?m)^### v\d" } | ForEach-Object {
-    if ((Get-Content $_.FullName -Raw -Encoding UTF8) -notmatch "(?m)^### v$([regex]::Escape($PluginVersion)) ") {
+Write-Host "Packaging $PluginName v$PluginVersion" -ForegroundColor Cyan
+# The release notes come from the "### vX.Y" section of each usage guide (see docs/RELEASING.md). Only check here.
+Get-ChildItem (Join-Path $Root "docs") -Filter "*.md" | ForEach-Object {
+    $Guide = [System.IO.File]::ReadAllText($_.FullName, $Utf8NoBom)
+    if ($Guide -match "(?m)^### v\d" -and $Guide -notmatch "(?m)^### v$([regex]::Escape($PluginVersion)) ") {
         Write-Warning "$($_.Name) has no '### v$PluginVersion' section; the release workflow will refuse to publish"
     }
 }
-Write-Host ""
 
-# Create output directory
-if (!(Test-Path $OutputDir)) {
-    New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
+# Everything in the plugin folder ships, except build output.
+$ExcludedDirs = @("Binaries", "Intermediate", "Saved", "DerivedDataCache", ".vs")
+$ExcludedExtensions = @(".pdb", ".exp", ".lib", ".obj")
+$Files = @(Get-ChildItem -Path $PluginDir -Recurse -File | Where-Object {
+    $Relative = $_.FullName.Substring($PluginDir.Length).TrimStart('\', '/')
+    $Parts = $Relative -split '[\\/]'
+    -not ($Parts | Where-Object { $ExcludedDirs -contains $_ }) -and ($ExcludedExtensions -notcontains $_.Extension)
+})
+
+New-Item -ItemType Directory -Path $OutputPath -Force | Out-Null
+
+foreach ($Version in $Wanted) {
+    $Index = "{0:D2}" -f ($AllVersions.IndexOf($Version) + 1)
+    $ZipName = "${Index}_${PluginName}_UE${Version}.zip"
+    $ZipPath = Join-Path $OutputPath $ZipName
+    if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
+
+    # Insert EngineVersion as text, so the rest of the file stays byte for byte what is in the repository.
+    $NewLine = if ($UpluginText.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $Packaged = [regex]::new('(?m)^\{[ \t]*\r?$').Replace($UpluginText, "{$NewLine`t`"EngineVersion`": `"$Version.0`",", 1)
+
+    $Zip = [System.IO.Compression.ZipFile]::Open($ZipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $HasContent = $false
+        foreach ($File in $Files) {
+            # Zip entries use forward slashes whatever the platform.
+            $Relative = $File.FullName.Substring($PluginDir.Length).TrimStart('\', '/') -replace '\\', '/'
+            if ($Relative.StartsWith("Content/")) { $HasContent = $true }
+            $Entry = $Zip.CreateEntry("$PluginName/$Relative", [System.IO.Compression.CompressionLevel]::Optimal)
+            $Stream = $Entry.Open()
+            try {
+                $Bytes = if ($Relative -eq "$PluginName.uplugin") { $Utf8NoBom.GetBytes($Packaged) } else { [System.IO.File]::ReadAllBytes($File.FullName) }
+                $Stream.Write($Bytes, 0, $Bytes.Length)
+            }
+            finally { $Stream.Dispose() }
+        }
+        # Fab requires a Content directory in every code plugin, even one without content.
+        if (-not $HasContent) { $null = $Zip.CreateEntry("$PluginName/Content/") }
+    }
+    finally { $Zip.Dispose() }
+
+    $SizeKB = [math]::Round((Get-Item $ZipPath).Length / 1KB)
+    Write-Host "  $ZipName  ($SizeKB KB)" -ForegroundColor Green
 }
 
-$ExcludeDirs = @("Binaries", "Intermediate", ".vs", "Saved", "DerivedDataCache")
-$ExcludeFiles = @("*.pdb", "*.exp", "*.lib", "*.obj")
-
-$TotalVersions = $EngineVersions.Count
-
-for ($i = 0; $i -lt $TotalVersions; $i++) {
-    $EngineVer = $EngineVersions[$i]
-    $Version = $EngineVer.Version
-    $VersionString = $EngineVer.VersionString
-    
-    # Oldest version gets smallest number (stable: adding new versions only appends a new index)
-    # UE 5.1 is first in array -> 01, UE 5.8 -> 08, UE 5.9 -> 09
-    $SortIndex = $i + 1
-    $SortPrefix = "{0:D2}" -f $SortIndex
-    
-    Write-Host "================================================" -ForegroundColor Yellow
-    Write-Host " Packaging for UE $Version (Sort Index: $SortPrefix)" -ForegroundColor Yellow
-    Write-Host "================================================" -ForegroundColor Yellow
-    
-    # Create temp directory
-    $TempDir = "$OutputDir\Temp_UE$Version"
-    if (Test-Path $TempDir) {
-        Remove-Item -Path $TempDir -Recurse -Force
-    }
-    New-Item -ItemType Directory -Path $TempDir -Force | Out-Null
-    
-    # Copy plugin files
-    Write-Host "  Copying plugin files..." -ForegroundColor Green
-    $ExcludeDirsParam = $ExcludeDirs | ForEach-Object { "/XD `"$_`"" }
-    $ExcludeFilesParam = $ExcludeFiles | ForEach-Object { "/XF `"$_`"" }
-    $RobocopyCmd = "robocopy `"$PluginSourceDir`" `"$TempDir\$PluginName`" /E /NFL /NDL /NJH /NJS $ExcludeDirsParam $ExcludeFilesParam"
-    Invoke-Expression $RobocopyCmd | Out-Null
-    
-    if ($LASTEXITCODE -ge 8) {
-        Write-Host "  File copy error!" -ForegroundColor Red
-        exit 1
-    }
-    
-    # Modify uplugin file, add EngineVersion
-    Write-Host "  Setting engine version: $VersionString" -ForegroundColor Green
-    $UpluginFilePath = "$TempDir\$PluginName\$PluginName.uplugin"
-    $upluginObj = Get-Content $UpluginFilePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    
-    # Add EngineVersion field
-    $upluginObj | Add-Member -NotePropertyName "EngineVersion" -NotePropertyValue $VersionString -Force
-    
-    # Save modified JSON with formatting (UTF8 without BOM)
-    $jsonContent = $upluginObj | ConvertTo-Json -Depth 10
-    # Replace escaped characters back to original (e.g., \u0026 -> &)
-    $jsonContent = $jsonContent -replace '\\u0026', '&'
-    $utf8NoBom = New-Object System.Text.UTF8Encoding $false
-    [System.IO.File]::WriteAllText($UpluginFilePath, $jsonContent, $utf8NoBom)
-    
-    # Create ZIP package
-    # Naming format: 01_LanguageOne_UE5.8.zip (no version suffix to keep Fab links stable across updates)
-    $ZipName = "${SortPrefix}_${PluginName}_UE${Version}.zip"
-    $ZipPath = "$OutputDir\$ZipName"
-    
-    Write-Host "  Creating ZIP: $ZipName" -ForegroundColor Green
-    if (Test-Path $ZipPath) {
-        Remove-Item $ZipPath -Force
-    }
-    Compress-Archive -Path "$TempDir\*" -DestinationPath $ZipPath -Force
-    
-    # Clean up temp directory
-    Remove-Item -Path $TempDir -Recurse -Force
-    
-    Write-Host "  Done: $ZipName" -ForegroundColor Green
-    Write-Host ""
+# Same checks the CI runs. Skipped with a warning when Python is not installed.
+$Python = @("python", "python3", "py") | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
+if ($Python) {
+    & $Python (Join-Path $Root "Tools/preflight.py") --zips $OutputPath
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+}
+else {
+    Write-Warning "Python not found: skipped Tools/preflight.py"
 }
 
-Write-Host "================================================" -ForegroundColor Green
-Write-Host " All Packages Created Successfully!" -ForegroundColor Green
-Write-Host "================================================" -ForegroundColor Green
 Write-Host ""
-Write-Host "Output Directory: $OutputDir" -ForegroundColor Cyan
-Write-Host ""
-Write-Host "Created Packages:" -ForegroundColor Yellow
-Get-ChildItem -Path $OutputDir -Filter "*.zip" | ForEach-Object {
-    $sizeMB = [math]::Round($_.Length / 1MB, 2)
-    Write-Host "  - $($_.Name) - $sizeMB MB" -ForegroundColor Gray
-}
-Write-Host ""
-Write-Host "Upload each package to Fab for its corresponding engine version" -ForegroundColor Cyan
-Write-Host ""
-
-# robocopy 成功时也会留下非零的 $LASTEXITCODE，显式返回 0，避免 CI 误判失败
+Write-Host "Zips are in $OutputPath. On Fab, upload each one to its engine version." -ForegroundColor Cyan
 exit 0
-
