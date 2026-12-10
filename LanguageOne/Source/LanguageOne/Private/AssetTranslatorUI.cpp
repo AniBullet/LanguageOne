@@ -883,15 +883,16 @@ void FAssetTranslatorUI::ShowAssetTranslationTool(const TArray<FAssetData>& Sele
 					{
 						if (UnsupportedAssets.Num() > 0)
 						{
-							return FString::Printf(
-								LanguageOneText::IsChineseEditor() ? TEXT("📦 可处理资产：%d 个    ⚠ 不支持：%d 个") : TEXT("📦 Supported assets: %d    ⚠ Unsupported: %d"),
-								SupportedAssets.Num(), UnsupportedAssets.Num());
+							// Printf needs a literal format, so the choice is made around it.
+							return LanguageOneText::IsChineseEditor()
+								? FString::Printf(TEXT("📦 可处理资产：%d 个    ⚠ 不支持：%d 个"), SupportedAssets.Num(), UnsupportedAssets.Num())
+								: FString::Printf(TEXT("📦 Supported assets: %d    ⚠ Unsupported: %d"), SupportedAssets.Num(), UnsupportedAssets.Num());
 						}
 						else
 						{
-							return FString::Printf(
-								LanguageOneText::IsChineseEditor() ? TEXT("📦 可处理资产：%d 个") : TEXT("📦 Supported assets: %d"),
-								SupportedAssets.Num());
+							return LanguageOneText::IsChineseEditor()
+								? FString::Printf(TEXT("📦 可处理资产：%d 个"), SupportedAssets.Num())
+								: FString::Printf(TEXT("📦 Supported assets: %d"), SupportedAssets.Num());
 						}
 					}()))
 					.Font(FAppStyle::GetFontStyle("NormalFontBold"))

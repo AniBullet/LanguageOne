@@ -3,6 +3,7 @@
 #include "CommentTranslator.h"
 #include "LanguageOneCompatibility.h"
 #include "LanguageOneSettings.h"
+#include "LanguageOneText.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
@@ -746,7 +747,8 @@ void FCommentTranslator::TryNextFreeService(const TSharedRef<FFreeFallbackState>
 			{
 				FinishFreeServiceProbe(Provider);
 			}
-			State->Errors += FString::Printf(TEXT("%s: %s\n"), FreeProviderLabel(Provider), *ErrorMessage);
+			// Picked here, before the provider name goes in front: otherwise the name would sit on the Chinese half only.
+			State->Errors += FString::Printf(TEXT("%s: %s\n"), FreeProviderLabel(Provider), *LanguageOneText::Pick(ErrorMessage));
 			State->Index++;
 			TryNextFreeService(State);
 		}));
