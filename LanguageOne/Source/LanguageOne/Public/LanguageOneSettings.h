@@ -120,5 +120,12 @@ public:
 
 	/** 按"译文在上方"设置拼出双语文本，只用可见分隔符。旧数据里的零宽标记仍由读取逻辑识别。 */
 	FString FormatBilingual(const FString& OriginalText, const FString& TranslatedText) const;
+
+	/**
+	 * 1.7 及更早的版本会把设置（含 API 密钥）写进项目的 Config/DefaultEditorPerProjectUserSettings.ini。
+	 * 发现这一段就把当前设置存到用户自己的 Saved 配置，再从项目文件里删掉这一段。
+	 * 返回 true 表示删掉了；OutError 非空表示发现了但没能删掉（比如文件只读）。
+	 */
+	static bool MoveSettingsOutOfProjectConfig(FString& OutProjectIniPath, FString& OutError);
 };
 

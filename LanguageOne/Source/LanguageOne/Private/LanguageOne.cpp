@@ -35,6 +35,7 @@
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Subsystems/AssetEditorSubsystem.h"
+#include "Misc/CoreDelegates.h"
 
 #define LOCTEXT_NAMESPACE "FLanguageOneModule"
 
@@ -150,6 +151,8 @@ void FLanguageOneModule::StartupModule()
 		);
 	}
 
+	MoveSettingsOutOfProjectConfig();
+
 	// 初始化当前语言显示
 	ULanguageOneSettings* Settings = GetMutableDefault<ULanguageOneSettings>();
 	if (Settings)
@@ -160,6 +163,61 @@ void FLanguageOneModule::StartupModule()
 		UE_LOG(LogTemp, Log, TEXT("Current=%s, LanguageA=%s, LanguageB=%s"), 
 			*CurrentCulture, *GetLanguageCode(Settings->SourceEditorLanguage), *GetLanguageCode(Settings->TargetEditorLanguage));
 	}
+}
+
+void FLanguageOneModule::MoveSettingsOutOfProjectConfig()
+{
+	const ULanguageOneSettings* Settings = GetDefault<ULanguageOneSettings>();
+	const bool bHasKeys = !Settings->BaiduAppId.IsEmpty() || !Settings->BaiduSecretKey.IsEmpty()
+		|| !Settings->GoogleApiKey.IsEmpty() || !Settings->CustomApiKey.IsEmpty();
+
+	FString ProjectIniPath;
+	FString Error;
+	FString Message;
+	bool bWarning = false;
+	if (ULanguageOneSettings::MoveSettingsOutOfProjectConfig(ProjectIniPath, Error))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("LanguageOne: moved settings out of %s into the per-user Saved config"), *ProjectIniPath);
+		Message = LanguageOneText::Pick(TEXT("LanguageOne 的设置以前存在项目的 Config/DefaultEditorPerProjectUserSettings.ini 里，现已移到你自己的本地配置，并从该文件删除。如果它在版本控制里，请提交这次改动。 | LanguageOne settings used to be saved in the project's Config/DefaultEditorPerProjectUserSettings.ini. They are now in your own local config and removed from that file. If the file is under source control, submit the change."));
+		if (bHasKeys)
+		{
+			Message += (LanguageOneText::IsChineseEditor() ? TEXT("") : TEXT(" ")) + LanguageOneText::Pick(TEXT("里面有 API 密钥；如果之前提交过，建议到服务商那里重置。 | It held API keys; if it was ever committed, reset them with the provider."));
+		}
+	}
+	else if (!Error.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("LanguageOne: settings found in %s but not moved (%s)"), *ProjectIniPath, *Error);
+		Message = LanguageOneText::Pick(TEXT("项目的 Config/DefaultEditorPerProjectUserSettings.ini 里存有 LanguageOne 的设置（可能含 API 密钥），但文件只读或无法写入，没能移走。签出该文件后重启编辑器，或手动删掉 [/Script/LanguageOne.LanguageOneSettings] 这一段。 | The project's Config/DefaultEditorPerProjectUserSettings.ini holds LanguageOne settings (possibly API keys), but the file is read-only or could not be written. Check it out and restart the editor, or delete the [/Script/LanguageOne.LanguageOneSettings] section by hand."));
+		bWarning = true;
+	}
+	if (Message.IsEmpty())
+	{
+		return;
+	}
+
+	// 启动时通知会被闪屏挡住，等引擎初始化完再显示，并停留到用户自己关掉。
+	auto Show = [Message, bWarning]()
+	{
+		FNotificationInfo Info(FText::FromString(Message));
+		Info.bFireAndForget = false;
+		Info.bUseSuccessFailIcons = false;
+		Info.Image = FAppStyle::GetBrush(bWarning ? "Icons.WarningWithColor" : "Icons.InfoWithColor");
+		Info.WidthOverride = 480.f;
+		TSharedRef<TWeakPtr<SNotificationItem>> WeakItem = MakeShared<TWeakPtr<SNotificationItem>>();
+		Info.ButtonDetails.Add(FNotificationButtonInfo(
+			LanguageOneText::PickText(TEXT("知道了 | Got it")),
+			FText::GetEmpty(),
+			FSimpleDelegate::CreateLambda([WeakItem]()
+			{
+				if (TSharedPtr<SNotificationItem> Pinned = WeakItem->Pin())
+				{
+					Pinned->ExpireAndFadeout();
+				}
+			}),
+			SNotificationItem::CS_None));
+		*WeakItem = FSlateNotificationManager::Get().AddNotification(Info);
+	};
+	FCoreDelegates::OnPostEngineInit.AddLambda(Show);
 }
 
 void FLanguageOneModule::ShutdownModule()

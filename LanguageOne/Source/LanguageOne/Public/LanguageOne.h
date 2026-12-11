@@ -22,6 +22,7 @@ public:
 private:
 
 	void RegisterMenus();
+	void MoveSettingsOutOfProjectConfig();
 	void RegisterContentBrowserExtensions();
 	void TranslateSelectedNodes();
 	void TranslateCurrentAsset();

@@ -41,7 +41,7 @@ Translate text content in various UE assets.
 - **String Table** - Translate all string entries
 - **Data Table** - Translate text fields
 - **Widget Blueprint** - Translate UI widget text
-- **Blueprint** - Translate variable descriptions, function comments, node comments
+- **Blueprint** - Translate variable descriptions and categories (except the engine's default "Default" category), function comments, node comments
 - Material, Texture, Mesh and other assets are **not supported**: they are marked "Unsupported" in the list and never processed
 
 **Opening the panel:**
@@ -189,6 +189,10 @@ Original English comment
 2. Create project and enable Translation API
 3. Create API key
 4. Paste in plugin settings
+
+### Where keys are stored
+
+Settings, keys included, live only in your own `Saved/Config/WindowsEditor/EditorPerProjectUserSettings.ini`. They never go into the project's `Config` folder or source control. Version 1.7 and earlier wrote them into the project's `Config/DefaultEditorPerProjectUserSettings.ini`; on startup the plugin now moves that section into your own config, removes it from the project file and shows a notification. If the file is read-only (not checked out), nothing is changed and the notification says how to fix it by hand. If the file was ever committed, reset the keys with the provider.
 
 ### Custom API
 

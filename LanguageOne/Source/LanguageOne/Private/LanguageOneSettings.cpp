@@ -9,6 +9,10 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "LanguageOneSettings.h"
+#include "LanguageOneCompatibility.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 
 ULanguageOneSettings::ULanguageOneSettings()
 	: SourceEditorLanguage(EEditorLanguage::English) // 默认语言A：英文
@@ -35,4 +39,89 @@ FString ULanguageOneSettings::FormatBilingual(const FString& OriginalText, const
 		return TranslatedText + TEXT("\n---\n") + OriginalText;
 	}
 	return OriginalText + TEXT("\n---\n") + TranslatedText;
+}
+
+namespace
+{
+	// 去掉 ini 文本里的一个段（段头到下一个段头之前），其余内容和换行符原样保留。
+	bool RemoveIniSection(const FString& Text, const FString& SectionName, FString& OutText)
+	{
+		const FString Header = TEXT("[") + SectionName + TEXT("]");
+		bool bInSection = false;
+		bool bRemoved = false;
+		int32 LineStart = 0;
+		while (LineStart < Text.Len())
+		{
+			int32 LineEnd = Text.Find(TEXT("\n"), ESearchCase::CaseSensitive, ESearchDir::FromStart, LineStart);
+			LineEnd = LineEnd == INDEX_NONE ? Text.Len() : LineEnd + 1;
+			const FString Line = Text.Mid(LineStart, LineEnd - LineStart);
+			const FString Trimmed = Line.TrimStartAndEnd();
+			if (Trimmed.StartsWith(TEXT("[")))
+			{
+				bInSection = Trimmed.Equals(Header, ESearchCase::IgnoreCase);
+				bRemoved |= bInSection;
+			}
+			if (!bInSection)
+			{
+				OutText += Line;
+			}
+			LineStart = LineEnd;
+		}
+		return bRemoved;
+	}
+}
+
+bool ULanguageOneSettings::MoveSettingsOutOfProjectConfig(FString& OutProjectIniPath, FString& OutError)
+{
+	OutProjectIniPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectConfigDir() / TEXT("DefaultEditorPerProjectUserSettings.ini"));
+	TArray<uint8> Bytes;
+	if (!FPaths::FileExists(OutProjectIniPath) || !FFileHelper::LoadFileToArray(Bytes, *OutProjectIniPath))
+	{
+		return false;
+	}
+
+	FString Text;
+	FFileHelper::BufferToString(Text, Bytes.GetData(), Bytes.Num());
+	const FString SectionName = StaticClass()->GetPathName();
+	FString Remaining;
+	if (!RemoveIniSection(Text, SectionName, Remaining))
+	{
+		return false;
+	}
+
+	if (IFileManager::Get().IsReadOnly(*OutProjectIniPath))
+	{
+		OutError = TEXT("read-only");
+		return false;
+	}
+
+	// 先改文件：改不了就什么都不动，设置照旧从项目文件里读。
+	bool bWritten = false;
+	if (Remaining.TrimStartAndEnd().IsEmpty())
+	{
+		bWritten = IFileManager::Get().Delete(*OutProjectIniPath);
+	}
+	else
+	{
+		const bool bUtf16 = Bytes.Num() >= 2 && ((Bytes[0] == 0xFF && Bytes[1] == 0xFE) || (Bytes[0] == 0xFE && Bytes[1] == 0xFF));
+		const bool bUtf8Bom = Bytes.Num() >= 3 && Bytes[0] == 0xEF && Bytes[1] == 0xBB && Bytes[2] == 0xBF;
+		const FFileHelper::EEncodingOptions Encoding = bUtf16 ? FFileHelper::EEncodingOptions::ForceUnicode
+			: bUtf8Bom ? FFileHelper::EEncodingOptions::ForceUTF8
+			: FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM;
+		bWritten = FFileHelper::SaveStringToFile(Remaining, *OutProjectIniPath, Encoding);
+	}
+	if (!bWritten)
+	{
+		OutError = TEXT("write failed");
+		return false;
+	}
+
+	// 内存里的设置值不变；让底层不再含这一段，保存时就会把全部值写进用户自己的 Saved 配置。
+	const FString IniFilename = StaticClass()->GetConfigName();
+	LanguageOneConfigHelper::RemoveSectionFromLoadedLayers(SectionName, IniFilename);
+	ULanguageOneSettings* Settings = GetMutableDefault<ULanguageOneSettings>();
+	Settings->SaveConfig();
+	LanguageOneConfigHelper::MarkDirty(IniFilename);
+	GConfig->Flush(false, IniFilename);
+	return true;
 }

@@ -216,3 +216,39 @@ namespace LanguageOneBlueprintMetadataHelper
 	}
 }
 
+
+// ========== Config 兼容 ==========
+#include "Misc/ConfigCacheIni.h"
+
+namespace LanguageOneConfigHelper
+{
+	// 从已加载的配置底层（Base / Default 等）里去掉一个段，保存时这个段的值就不再被当成"和底层相同"而略过。
+	// 5.5 起底层合并在 FConfigBranch::FinalCombinedLayers，之前在 FConfigFile::SourceConfigFile。
+	inline void RemoveSectionFromLoadedLayers(const FString& Section, const FString& IniFilename)
+	{
+		FConfigFile* File = GConfig ? GConfig->FindConfigFile(IniFilename) : nullptr;
+		if (!File)
+		{
+			return;
+		}
+#if (ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 5))
+		if (File->Branch)
+		{
+			File->Branch->FinalCombinedLayers.Remove(Section);
+		}
+#else
+		if (File->SourceConfigFile)
+		{
+			File->SourceConfigFile->Remove(Section);
+		}
+#endif
+	}
+
+	inline void MarkDirty(const FString& IniFilename)
+	{
+		if (FConfigFile* File = GConfig ? GConfig->FindConfigFile(IniFilename) : nullptr)
+		{
+			File->Dirty = true;
+		}
+	}
+}

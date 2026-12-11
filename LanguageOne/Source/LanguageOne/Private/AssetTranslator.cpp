@@ -850,9 +850,10 @@ void FAssetTranslator::TranslateBlueprint(UObject* Asset, bool bSilent)
 			}
 		}
 
-		// 翻译 Category
+		// 翻译 Category。引擎给每个变量的默认分类 "Default" 不翻，否则每个蓝图的默认分类都会被改名；已经翻成双语的旧数据不等于 "Default"，仍可还原。
 		const FString CategoryValue = Variable.Category.ToString();
-		if (!CategoryValue.IsEmpty())
+		const bool bIsEngineDefaultCategory = CategoryValue.Equals(UEdGraphSchema_K2::VR_DefaultCategory.ToString());
+		if (!CategoryValue.IsEmpty() && !bIsEngineDefaultCategory)
 		{
 			const FString Where = VarName.ToString() + TEXT(" · Category");
 			if (bSilent && HasTranslation(CategoryValue))
