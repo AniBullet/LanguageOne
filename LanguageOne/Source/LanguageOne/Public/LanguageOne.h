@@ -15,9 +15,6 @@ public:
 	virtual void StartupModule() override;
 	virtual void ShutdownModule() override;
 	
-	/** This function will be bound to Command. */
-	void PluginButtonClicked();
-	
 	/** Public functions for global input processor */
 	void SwitchLanguage();
 	void TranslateComment();

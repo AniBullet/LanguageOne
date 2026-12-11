@@ -105,10 +105,6 @@ namespace LanguageOneStringTableHelper
 		return StringTableData->GetMetaData(FTextKey(Key), MetaDataId);
 	}
 	
-	// 获取显示文本（移除隐藏标记，只返回译文部分）
-	// 用于在游戏 UI 中显示时过滤掉隐藏的原文标记
-	// 注意：这个函数需要在 .cpp 文件中实现，因为需要访问 ULanguageOneSettings
-	FString GetDisplayText(const FString& Text);
 }
 
 // ========== Blueprint MetaData 兼容 ==========
@@ -180,11 +176,6 @@ namespace LanguageOneAssetDataHelper
 		return AssetData.AssetClassPath.ToString();
 	}
 
-    // 检查类名是否包含特定字符串
-    inline bool ClassNameContains(const FAssetData& AssetData, const TCHAR* Pattern)
-    {
-        return GetAssetClassName(AssetData).Contains(Pattern);
-    }
 
 	// 根据 ObjectPath 获取 AssetData
 	inline FAssetData GetAssetByObjectPath(IAssetRegistry& AssetRegistry, const FSoftObjectPath& ObjectPath)
