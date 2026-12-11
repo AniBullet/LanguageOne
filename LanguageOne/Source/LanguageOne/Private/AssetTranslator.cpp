@@ -7,34 +7,25 @@
 #include "CommentTranslator.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Subsystems/AssetEditorSubsystem.h"
-#include "Framework/Notifications/NotificationManager.h"
-#include "Widgets/Notifications/SNotificationList.h"
 // IStringTableEditor 接口用于刷新 StringTable 编辑器
 #include "IStringTableEditor.h"
-#include "Engine/BlueprintGeneratedClass.h"
 #include "Engine/DataTable.h"
-#include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
+#include "WidgetBlueprint.h"
 #include "Components/TextBlock.h"
-#include "Components/Button.h"
 #include "Components/EditableText.h"
 #include "Components/EditableTextBox.h"
-#include "Components/MultiLineEditableText.h"
-#include "Components/MultiLineEditableTextBox.h"
 #include "Components/RichTextBlock.h"
 #include "Engine/Blueprint.h"
 #include "EdGraphSchema_K2.h"
 #include "K2Node.h"
 #include "K2Node_FunctionEntry.h"
-#include "K2Node_Event.h"
 #include "Kismet2/BlueprintEditorUtils.h"
-#include "Kismet2/KismetEditorUtilities.h"
-#include "FileHelpers.h" // 包含 UEditorLoadingAndSavingUtils
 
-// StringTable 条目元数据中保存纯原文的键（用于还原、清除和切换显示）
 /** True while RestoreAsset runs: translators only restore translated text and send no translation requests. */
 static bool bRestoreOnly = false;
 
+// StringTable 条目元数据中保存纯原文的键（用于还原和清除原文）
 static FName GetOriginalTextMetaDataId()
 {
 	static const FName MetaDataId(TEXT("LanguageOne_OriginalText"));
@@ -722,24 +713,19 @@ namespace
 
 void FAssetTranslator::TranslateWidgetBlueprint(UObject* Asset, bool bSilent)
 {
-	UBlueprint* Blueprint = Cast<UBlueprint>(Asset);
-	if (!Blueprint)
+	// The designer edits UWidgetBlueprint::WidgetTree; the generated class copies it on every compile,
+	// and its default object has no tree of its own.
+	UWidgetBlueprint* Blueprint = Cast<UWidgetBlueprint>(Asset);
+	if (!Blueprint || !Blueprint->WidgetTree)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Widget Blueprint has no widget tree: %s"), *GetNameSafe(Asset));
 		return;
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("Translating Widget Blueprint: %s"), *Blueprint->GetName());
 
-	// 获取 Widget Tree
-	UUserWidget* DefaultWidget = Cast<UUserWidget>(Blueprint->GeneratedClass->GetDefaultObject());
-	if (!DefaultWidget || !DefaultWidget->WidgetTree)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("Widget Blueprint has no widget tree: %s"), *Blueprint->GetName());
-		return;
-	}
-
 	TArray<UWidget*> AllWidgets;
-	DefaultWidget->WidgetTree->GetAllWidgets(AllWidgets);
+	Blueprint->WidgetTree->GetAllWidgets(AllWidgets);
 
 	const TWeakObjectPtr<UBlueprint> WeakBlueprint(Blueprint);
 	bool bRestoredAny = false;
@@ -756,6 +742,7 @@ void FAssetTranslator::TranslateWidgetBlueprint(UObject* Asset, bool bSilent)
 		{
 			const FString CleanText = StripExistingTranslation(Text);
 			FScopedTranslationTally::NoteRestored(Widget->GetName(), CleanText);
+			Widget->Modify();
 			SetText(Widget, FText::FromString(CleanText));
 			bRestoredAny = true;
 			return;
@@ -772,6 +759,7 @@ void FAssetTranslator::TranslateWidgetBlueprint(UObject* Asset, bool bSilent)
 					FScopedTranslationTally::MarkReplyNotWritten(AssetGoneReason);
 					return;
 				}
+				Target->Modify();
 				SetText(Target, FText::FromString(TranslatedText));
 				MarkTranslatedBlueprintModified(Owner);
 				UE_LOG(LogTemp, Log, TEXT("Translated widget text: %s"), *Target->GetName());
@@ -1179,9 +1167,134 @@ static FString ExtractTranslationOnly(const FString& Text)
 	return Text;
 }
 
-bool FAssetTranslator::ClearOriginalAsset(const FAssetData& AssetData, bool& bOutTypeHandled)
+namespace
 {
-	bOutTypeHandled = false;
+	/** Keeps only the translation in Text. True when it had one. */
+	bool ClearOriginalIn(FString& Text)
+	{
+		if (!HasTranslation(Text))
+		{
+			return false;
+		}
+		Text = ExtractTranslationOnly(Text);
+		return true;
+	}
+
+	/** The same widget texts TranslateWidgetBlueprint translates. */
+	int32 ClearWidgetBlueprintOriginal(UWidgetBlueprint* Blueprint)
+	{
+		if (!Blueprint || !Blueprint->WidgetTree)
+		{
+			return 0;
+		}
+
+		int32 NumCleared = 0;
+		auto Clear = [&NumCleared](UWidget* Widget, const FText& Current, TFunctionRef<void(const FText&)> SetText)
+		{
+			FString Text = Current.ToString();
+			if (ClearOriginalIn(Text))
+			{
+				Widget->Modify();
+				SetText(FText::FromString(Text));
+				++NumCleared;
+			}
+		};
+
+		TArray<UWidget*> AllWidgets;
+		Blueprint->WidgetTree->GetAllWidgets(AllWidgets);
+		for (UWidget* Widget : AllWidgets)
+		{
+			if (UTextBlock* TextBlock = Cast<UTextBlock>(Widget))
+			{
+				Clear(TextBlock, TextBlock->GetText(), [TextBlock](const FText& Text) { TextBlock->SetText(Text); });
+			}
+			else if (UEditableText* EditableText = Cast<UEditableText>(Widget))
+			{
+				Clear(EditableText, LanguageOneUMGHelper::GetEditableTextHintText(EditableText), [EditableText](const FText& Text) { EditableText->SetHintText(Text); });
+			}
+			else if (UEditableTextBox* EditableTextBox = Cast<UEditableTextBox>(Widget))
+			{
+				Clear(EditableTextBox, LanguageOneUMGHelper::GetEditableTextBoxHintText(EditableTextBox), [EditableTextBox](const FText& Text) { EditableTextBox->SetHintText(Text); });
+			}
+			else if (URichTextBlock* RichTextBlock = Cast<URichTextBlock>(Widget))
+			{
+				Clear(RichTextBlock, RichTextBlock->GetText(), [RichTextBlock](const FText& Text) { RichTextBlock->SetText(Text); });
+			}
+		}
+		if (NumCleared > 0)
+		{
+			MarkTranslatedBlueprintModified(Blueprint);
+		}
+		return NumCleared;
+	}
+
+	/** The same texts TranslateBlueprint translates: variable tooltips and categories, node comments, function tooltips. */
+	int32 ClearBlueprintOriginal(UBlueprint* Blueprint)
+	{
+		if (!Blueprint)
+		{
+			return 0;
+		}
+
+		int32 NumCleared = 0;
+		Blueprint->Modify();
+		for (FBPVariableDescription& Variable : Blueprint->NewVariables)
+		{
+			FString Tooltip = LanguageOneBlueprintHelper::GetVariableTooltip(Variable);
+			if (ClearOriginalIn(Tooltip))
+			{
+				LanguageOneBlueprintHelper::SetVariableTooltip(Variable, Tooltip);
+				++NumCleared;
+			}
+			FString Category = Variable.Category.ToString();
+			if (ClearOriginalIn(Category))
+			{
+				Variable.Category = FText::FromString(Category);
+				++NumCleared;
+			}
+		}
+
+		TArray<UEdGraph*> AllGraphs;
+		Blueprint->GetAllGraphs(AllGraphs);
+		for (UEdGraph* Graph : AllGraphs)
+		{
+			for (UEdGraphNode* Node : Graph ? Graph->Nodes : TArray<UEdGraphNode*>())
+			{
+				if (!Node)
+				{
+					continue;
+				}
+				FString Comment = Node->NodeComment;
+				if (ClearOriginalIn(Comment))
+				{
+					Node->Modify();
+					Node->NodeComment = Comment;
+					++NumCleared;
+				}
+				UK2Node_FunctionEntry* FunctionEntry = Cast<UK2Node_FunctionEntry>(Node);
+				if (FunctionEntry && LanguageOneBlueprintMetadataHelper::HasMetaData(FunctionEntry->MetaData, FBlueprintMetadata::MD_Tooltip))
+				{
+					FString Tooltip = FunctionEntry->GetTooltipText().ToString();
+					if (ClearOriginalIn(Tooltip))
+					{
+						FunctionEntry->Modify();
+						LanguageOneBlueprintMetadataHelper::SetMetaData(FunctionEntry->MetaData, FBlueprintMetadata::MD_Tooltip, Tooltip);
+						++NumCleared;
+					}
+				}
+			}
+		}
+		if (NumCleared > 0)
+		{
+			MarkTranslatedBlueprintModified(Blueprint);
+		}
+		return NumCleared;
+	}
+}
+
+bool FAssetTranslator::ClearOriginalAsset(const FAssetData& AssetData, int32& OutNumCleared)
+{
+	OutNumCleared = 0;
 	UObject* Asset = AssetData.GetAsset();
 	if (!Asset || !CanTranslateAsset(AssetData))
 	{
@@ -1192,7 +1305,6 @@ bool FAssetTranslator::ClearOriginalAsset(const FAssetData& AssetData, bool& bOu
 
 	if (ClassName.Contains(TEXT("StringTable")))
 	{
-		bOutTypeHandled = true;
 		UStringTable* StringTable = Cast<UStringTable>(Asset);
 		if (StringTable)
 		{
@@ -1210,6 +1322,7 @@ bool FAssetTranslator::ClearOriginalAsset(const FAssetData& AssetData, bool& bOu
 					LanguageOneStringTableHelper::SetStringTableEntry(StringTable, Key, TranslationOnly);
 					// 清除元数据中的原文
 					LanguageOneStringTableHelper::RemoveStringTableEntryMetaData(StringTable, Key, GetOriginalTextMetaDataId());
+					++OutNumCleared;
 				}
 			}
 			RefreshStringTableEditor(StringTable);
@@ -1217,7 +1330,6 @@ bool FAssetTranslator::ClearOriginalAsset(const FAssetData& AssetData, bool& bOu
 	}
 	else if (ClassName.Contains(TEXT("DataTable")))
 	{
-		bOutTypeHandled = true;
 		UDataTable* DataTable = Cast<UDataTable>(Asset);
 		if (DataTable)
 		{
@@ -1241,6 +1353,7 @@ bool FAssetTranslator::ClearOriginalAsset(const FAssetData& AssetData, bool& bOu
 								{
 									FString TranslationOnly = ExtractTranslationOnly(TextValue->ToString());
 									*TextValue = FText::FromString(TranslationOnly);
+									++OutNumCleared;
 								}
 							}
 							else if (FStrProperty* StrProperty = CastField<FStrProperty>(Property))
@@ -1250,6 +1363,7 @@ bool FAssetTranslator::ClearOriginalAsset(const FAssetData& AssetData, bool& bOu
 								{
 									FString TranslationOnly = ExtractTranslationOnly(*StrValue);
 									*StrValue = TranslationOnly;
+									++OutNumCleared;
 								}
 							}
 						}
@@ -1257,6 +1371,14 @@ bool FAssetTranslator::ClearOriginalAsset(const FAssetData& AssetData, bool& bOu
 				}
 			}
 		}
+	}
+	else if (ClassName.Contains(TEXT("WidgetBlueprint")) || ClassName.Contains(TEXT("UserWidget")))
+	{
+		OutNumCleared = ClearWidgetBlueprintOriginal(Cast<UWidgetBlueprint>(Asset));
+	}
+	else if (ClassName.Contains(TEXT("Blueprint")))
+	{
+		OutNumCleared = ClearBlueprintOriginal(Cast<UBlueprint>(Asset));
 	}
 	return true;
 }

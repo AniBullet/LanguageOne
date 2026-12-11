@@ -38,8 +38,8 @@ struct FAssetTranslationRow
 
 	EAssetTranslationOp LastOp = EAssetTranslationOp::None;
 	bool bLoadFailed = false;
-	/** Clear Original has no step for this type yet (only String Table and Data Table have one). */
-	bool bClearSkipped = false;
+	/** Texts whose original the last Clear Original removed. */
+	int32 NumCleared = 0;
 	/** The texts the last operation touched on this asset. */
 	TSharedPtr<FTranslationTally> Tally;
 

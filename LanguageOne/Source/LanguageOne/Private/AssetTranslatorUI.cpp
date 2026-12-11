@@ -159,7 +159,7 @@ bool FAssetTranslatorUI::ConfirmClearOriginal(int32 AssetCount)
 	return AskToConfirm(
 		PickText(TEXT("清除原文 | Clear Original")),
 		FText::Format(PickText(TEXT("从 {0} 个资产中删除原文？ | Delete the original text from {0} assets?")), AssetCount),
-		PickText(TEXT("只保留译文。之后“还原”找不回原文，建议先提交版本控制。目前只处理 String Table 和 Data Table。 | Only the translation stays. Restore cannot bring the original back, so commit to source control first. String Tables and Data Tables only for now.")),
+		PickText(TEXT("只保留译文。之后“还原”找不回原文，建议先提交版本控制。 | Only the translation stays. Restore cannot bring the original back, so commit to source control first.")),
 		PickText(TEXT("清除原文 | Clear Original")),
 		true);
 }

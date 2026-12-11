@@ -29,8 +29,8 @@ public:
 	/** Restores the translated text of one asset. False when the asset cannot be loaded or is not supported. */
 	static bool RestoreAsset(const FAssetData& AssetData);
 
-	/** Keeps only the translation in one asset. bOutTypeHandled is false for types that have no clear step yet. */
-	static bool ClearOriginalAsset(const FAssetData& AssetData, bool& bOutTypeHandled);
+	/** Keeps only the translation in one asset. OutNumCleared counts the texts that had one. False when the asset cannot be loaded or is not supported. */
+	static bool ClearOriginalAsset(const FAssetData& AssetData, int32& OutNumCleared);
 
 	/** 执行翻译逻辑（公开给工具窗口使用） */
 	static void PerformTranslation(const TArray<FAssetData>& TranslatableAssets, bool bSilent = false);

@@ -136,9 +136,9 @@ namespace
 		const FTranslationTally Tally = Row.Tally.IsValid() ? *Row.Tally : FTranslationTally();
 		if (Row.LastOp == EAssetTranslationOp::Clear)
 		{
-			return Row.bClearSkipped
-				? PickText(TEXT("这类资产还不能清除原文 | Clearing the original is not available for this type yet"))
-				: PickText(TEXT("已清除原文 | Original text cleared"));
+			return Row.NumCleared > 0
+				? FText::Format(PickText(TEXT("已清除 {0} 条原文 | Original cleared from {0} {0}|plural(one=text,other=texts)")), Row.NumCleared)
+				: PickText(TEXT("没有带译文的文本 | No translated text to clear"));
 		}
 		if (Row.LastOp == EAssetTranslationOp::Restore)
 		{
@@ -326,7 +326,7 @@ EAssetRowState FAssetTranslationRow::GetState() const
 	}
 	if (LastOp == EAssetTranslationOp::Clear)
 	{
-		return bClearSkipped ? EAssetRowState::Nothing : EAssetRowState::Done;
+		return NumCleared > 0 ? EAssetRowState::Done : EAssetRowState::Nothing;
 	}
 	if (!Tally.IsValid())
 	{
@@ -885,7 +885,7 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeMoreMenu()
 	FMenuBuilder Menu(true, nullptr);
 	Menu.AddMenuEntry(
 		PickText(TEXT("清除原文… | Clear Original…")),
-		PickText(TEXT("只保留译文，原文删除后不能再还原。目前支持字符串表和数据表 | Keep only the translation. The original cannot be restored afterwards. String Tables and Data Tables only for now")),
+		PickText(TEXT("只保留译文，原文删除后不能再还原 | Keep only the translation. The original cannot be restored afterwards")),
 		FSlateIcon(FAppStyle::GetAppStyleSetName(), "Icons.Delete"),
 		FUIAction(FExecuteAction::CreateSP(this, &SAssetTranslationPanel::ConfirmAndClearOriginal)));
 	return Menu.MakeWidget();
@@ -1313,7 +1313,16 @@ FText SAssetTranslationPanel::GetHeadline() const
 	}
 
 	case EAssetTranslationOp::Clear:
-		return FText::Format(PickText(TEXT("已清除 {0} 个资产的原文 | Original text cleared in {0} assets")), CountState(EAssetRowState::Done));
+	{
+		int32 Cleared = 0;
+		for (const FRowPtr& Row : Rows)
+		{
+			Cleared += Row->LastOp == EAssetTranslationOp::Clear ? Row->NumCleared : 0;
+		}
+		return Cleared > 0
+			? FText::Format(PickText(TEXT("已清除 {0} 条原文 | Original cleared from {0} {0}|plural(one=text,other=texts)")), Cleared)
+			: PickText(TEXT("没有带译文的文本，什么都没改 | No translated text found; nothing changed"));
+	}
 	}
 	return FText::GetEmpty();
 }
@@ -1339,6 +1348,8 @@ FSlateColor SAssetTranslationPanel::GetHeadlineColor() const
 		return FSlateColor(Sum.Failed == 0 ? ColorGood : Sum.Succeeded == 0 ? ColorError : ColorWarning);
 	case EAssetTranslationOp::Restore:
 		return SumRestored() > 0 ? FSlateColor(ColorGood) : FSlateColor::UseSubduedForeground();
+	case EAssetTranslationOp::Clear:
+		return CountState(EAssetRowState::Done) > 0 ? FSlateColor(ColorGood) : FSlateColor::UseSubduedForeground();
 	default:
 		return FSlateColor(ColorGood);
 	}
@@ -1513,7 +1524,7 @@ void SAssetTranslationPanel::Run(EAssetTranslationOp Op, const TArray<FRowPtr>* 
 		}
 		Row->LastOp = Op;
 		Row->bLoadFailed = false;
-		Row->bClearSkipped = false;
+		Row->NumCleared = 0;
 		Row->Tally = MakeShared<FTranslationTally>();
 
 		// Every request sent inside this scope reports back to this row, however late its answer comes.
@@ -1529,9 +1540,7 @@ void SAssetTranslationPanel::Run(EAssetTranslationOp Op, const TArray<FRowPtr>* 
 		}
 		else if (Op == EAssetTranslationOp::Clear)
 		{
-			bool bTypeHandled = false;
-			bLoaded = FAssetTranslator::ClearOriginalAsset(Row->Asset, bTypeHandled);
-			Row->bClearSkipped = !bTypeHandled;
+			bLoaded = FAssetTranslator::ClearOriginalAsset(Row->Asset, Row->NumCleared);
 		}
 		Row->bLoadFailed = !bLoaded;
 	}
