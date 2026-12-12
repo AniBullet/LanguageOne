@@ -300,7 +300,17 @@ Restore never translates: entries without a translation are left as they are
 
 ## 📝 Version History
 
-### v1.7 (Current)
+### v1.8 (Current)
+- ✨ Asset translation is now a dockable panel (Tools menu or right-click): pick the language and service in the panel, see the translation and any failure reason per asset and per text, and retry only the failed ones
+- ✨ Clear Original now supports Blueprints and Widget Blueprints (previously String Tables and Data Tables only)
+- 🐛 Fixed Widget Blueprint translation reporting success without writing any text
+- 🐛 Blueprints no longer translate the engine's default variable category "Default"
+- 🐛 Fixed possible crashes in Data Table, Blueprint and Widget Blueprint translation callbacks; translated assets are now marked as modified
+- 🐛 Fixed Restore translating text that had not been translated yet; String Tables no longer keep empty metadata after Restore or Clear Original
+- 🔒 Settings, API keys included, are saved only in your own Saved config, never in the project's Config; settings written there by older versions are moved out at startup with a notice
+- 🌐 Interface text follows the editor language and shows one language only
+
+### v1.7
 - 🔧 UE 5.9 support
 
 ### v1.6
