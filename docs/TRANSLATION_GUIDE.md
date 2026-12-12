@@ -1,6 +1,6 @@
 # LanguageOne Complete Guide
 
-## 📖 Features
+## Features
 
 ### Language Switch
 Quickly switch between two languages, supports 11 languages.
@@ -13,7 +13,7 @@ Translate text content in various UE assets.
 
 ---
 
-## 🚀 Basic Usage
+## Basic Usage
 
 ### Switch Editor Language
 
@@ -99,7 +99,7 @@ A translation cannot be cancelled once started: all requests are sent when you c
 
 ---
 
-## ⚙️ Translation Settings
+## Translation Settings
 
 **Open Settings:** `Edit > Editor Preferences > Plugins > LanguageOne`
 
@@ -128,9 +128,8 @@ A translation cannot be cancelled once started: all requests are sent when you c
 **Asset Translation:**
 | Option | Description | Recommended |
 |--------|-------------|:-----------:|
-| Enable Asset Translation | Show translation option in context menu | ✅ |
 | Confirm Before Translation | Show confirmation dialog before batch translation | Personal preference |
-| Verbose Logging | Show detailed translation logs | ✅ |
+| Verbose Logging | Show detailed translation logs | On |
 
 **Important Notes:**
 - Since v1.4, asset translation preserves original text by default (using zero-width character markers), allowing display toggle or restoration anytime
@@ -167,7 +166,7 @@ Original English comment
 
 ---
 
-## 🔧 API Configuration (Optional)
+## API Configuration (Optional)
 
 ### Baidu Translation (Recommended)
 
@@ -204,7 +203,7 @@ Settings, keys included, live only in your own `Saved/Config/WindowsEditor/Edito
 
 ---
 
-## 💡 Tips & Tricks
+## Tips & Tricks
 
 ### 1. Quick Translate Entire Blueprint
 Open blueprint → Press `Alt + E` directly → Done
@@ -241,14 +240,14 @@ Restore never translates: entries without a translation are left as they are
 
 ### 12. Safe Use of Clear Original
 "Clear Original" button permanently deletes original markers:
-- ⚠️ **Dangerous Operation**: Irreversible, use with caution
+- **Dangerous Operation**: Irreversible, use with caution
 - Confirm translation quality before use
 - Suitable for final release cleanup to reduce file size
 - A confirmation dialog appears on click
 
 ---
 
-## ❓ FAQ
+## FAQ
 
 **Q: Shortcuts not working?**
 - Restart editor
@@ -298,50 +297,76 @@ Restore never translates: entries without a translation are left as they are
 
 ---
 
-## 📝 Version History
+## Version History
 
 ### v1.8 (Current)
-- ✨ Asset translation is now a dockable panel (Tools menu or right-click): pick the language and service in the panel, see the translation and any failure reason per asset and per text, and retry only the failed ones
-- ✨ Clear Original now supports Blueprints and Widget Blueprints (previously String Tables and Data Tables only)
-- 🐛 Fixed Widget Blueprint translation reporting success without writing any text
-- 🐛 Blueprints no longer translate the engine's default variable category "Default"
-- 🐛 Fixed possible crashes in Data Table, Blueprint and Widget Blueprint translation callbacks; translated assets are now marked as modified
-- 🐛 Fixed Restore translating text that had not been translated yet; String Tables no longer keep empty metadata after Restore or Clear Original
-- 🔒 Settings, API keys included, are saved only in your own Saved config, never in the project's Config; settings written there by older versions are moved out at startup with a notice
-- 🌐 Interface text follows the editor language and shows one language only
+
+**✨ New**
+- Asset translation is now a dockable panel (Tools menu or right-click): pick the language and service in the panel, see the translation and any failure reason per asset and per text, and retry only the failed ones
+- Clear Original now supports Blueprints and Widget Blueprints (previously String Tables and Data Tables only)
+
+**🔧 Improved**
+- Settings, API keys included, are saved only in your own Saved config, never in the project's Config; settings written there by older versions are moved out at startup with a notice
+- Interface text follows the editor language and shows one language only
+
+**🐛 Fixed**
+- Widget Blueprint translation used to report success without writing any text; it now writes the translations
+- Blueprints no longer translate the engine's default variable category "Default"
+- Data Table, Blueprint and Widget Blueprint translation could crash by touching data that was already gone; translated assets are now marked as modified
+- Restore no longer translates text that had not been translated yet; String Tables no longer keep empty metadata after Restore or Clear Original
 
 ### v1.7
-- 🔧 UE 5.9 support
+
+**🔧 Improved**
+- UE 5.9 support
 
 ### v1.6
-- 🔧 Microsoft Edge free translation was shut down; switched to the Microsoft Bing web translator, which works both inside and outside mainland China
-- ✨ New free service: Tencent TranSmart
-- ✨ Free services fall back automatically on failure (Bing → Tencent → Google → MyMemory), can be turned off in settings; unreachable services are paused for 5 minutes
-- 🔧 Free service errors now include the service name and HTTP status code; paid service failures include a suggestion
-- 🐛 Bilingual text no longer contains zero-width characters, fixing boxes around the original text with some fonts (old format can still be restored)
-- 🔧 UE 5.8 support
+
+**✨ New**
+- New free service: Tencent TranSmart
+- Free services fall back automatically on failure (Bing → Tencent → Google → MyMemory), can be turned off in settings; unreachable services are paused for 5 minutes
+
+**🔧 Improved**
+- Microsoft Edge free translation was shut down; switched to the Microsoft Bing web translator, which works both inside and outside mainland China
+- Free service errors now include the service name and HTTP status code; paid service failures include a suggestion
+- UE 5.8 support
+
+**🐛 Fixed**
+- Bilingual text no longer contains zero-width characters, fixing boxes around the original text with some fonts (old format can still be restored)
 
 ### v1.5
-- ⌨️ Comment translation shortcut changed from `Ctrl+T` to `Alt+E` to avoid conflicts
-- 🐛 Fixed the issue that the blueprint selected node translation will translate the entire graph
+
+**🔧 Improved**
+- Comment translation shortcut changed from `Ctrl+T` to `Alt+E` to avoid conflicts
+
+**🐛 Fixed**
+- Translating selected Blueprint nodes no longer translates the whole graph
 
 ### v1.4
-- ✨ Brand new Asset Translation Tool window with batch processing
-- ✨ Smart "Translate/Toggle" button auto-selects operation based on asset state
-- ✨ New "Restore" and "Clear Original" functions for flexible translation management
-- 🎨 Integrated progress bar with real-time result display
-- 🎨 Optimized interface layout with clearer information display
-- 🔧 Improved translation status detection with real-time updates
-- 🔧 Optimized mixed state handling (process translated and untranslated assets together)
-- 📝 Use zero-width characters to mark original text, more standardized format
-- 📝 Enhanced documentation with new usage tips
-- ⚠️ **Dropped support for UE 4.x (4.26/4.27) and UE 5.0** due to maintenance complexity. Please use older versions if needed. Only UE 5.1+ is supported.
+
+**✨ New**
+- Brand new Asset Translation Tool window with batch processing
+- Smart "Translate/Toggle" button auto-selects operation based on asset state
+- New "Restore" and "Clear Original" functions for flexible translation management
+
+**🔧 Improved**
+- Integrated progress bar with real-time result display
+- Optimized interface layout with clearer information display
+- Improved translation status detection with real-time updates
+- Optimized mixed state handling (process translated and untranslated assets together)
+- Use zero-width characters to mark original text, more standardized format
+- Enhanced documentation with new usage tips
+- **Dropped support for UE 4.x (4.26/4.27) and UE 5.0** due to maintenance complexity. Please use older versions if needed. Only UE 5.1+ is supported.
 
 ### v1.3
-- 🔧 Fixed API issues
-- 🔧 Changed default API
+
+**🔧 Improved**
+- Fixed API issues
+- Changed default API
 
 ### v1.2
+
+**🔧 Improved**
 - Blueprint comment translation
 - 3 free translation services
 - 11 editor language support
@@ -349,10 +374,14 @@ Restore never translates: entries without a translation are left as they are
 - Translate entire graph support
 
 ### v1.1
+
+**🔧 Improved**
 - Improved language switch stability
 - UE5.7 compatibility fix
 
 ### v1.0
+
+**🔧 Improved**
 - Initial release
 - Chinese-English language switch
 
@@ -362,6 +391,6 @@ Restore never translates: entries without a translation are left as they are
 
 **Issues:** [GitHub Issues](https://github.com/AniBullet/language-one/issues)
 
-**Open Source · Contributions Welcome · Star ⭐**
+**Open Source · Contributions Welcome ·**
 
 </div>
