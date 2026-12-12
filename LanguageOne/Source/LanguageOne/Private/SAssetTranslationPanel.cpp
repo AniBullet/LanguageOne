@@ -39,6 +39,7 @@
 #include "Widgets/Views/STableRow.h"
 
 using LanguageOneText::PickText;
+using LanguageOneText::LiveText;
 
 namespace
 {
@@ -351,8 +352,16 @@ EAssetRowState FAssetTranslationRow::GetState() const
 	return Tally->Succeeded == 0 ? EAssetRowState::Failed : EAssetRowState::Partial;
 }
 
+SAssetTranslationPanel::~SAssetTranslationPanel()
+{
+	FInternationalization::Get().OnCultureChanged().Remove(CultureChangedHandle);
+}
+
 void SAssetTranslationPanel::Construct(const FArguments& InArgs)
 {
+	// Labels follow a language switch on their own (LiveText); list rows are built once, so build them again.
+	CultureChangedHandle = FInternationalization::Get().OnCultureChanged().AddSP(this, &SAssetTranslationPanel::OnCultureChanged);
+
 	ChildSlot
 	[
 		SNew(SVerticalBox)
@@ -400,7 +409,7 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeTopBar()
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					SNew(STextBlock).Text(PickText(TEXT("添加 | Add")))
+					SNew(STextBlock).Text(LiveText(TEXT("添加 | Add")))
 				]
 			]
 		]
@@ -424,8 +433,8 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeTopBar()
 		+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 8.f, 8.f, 8.f)
 		[
 			SNew(SButton)
-			.Text(PickText(TEXT("设置 | Settings")))
-			.ToolTipText(PickText(TEXT("打开插件设置：密钥、译文位置等 | Open the plugin settings: keys, translation position and more")))
+			.Text(LiveText(TEXT("设置 | Settings")))
+			.ToolTipText(LiveText(TEXT("打开插件设置：密钥、译文位置等 | Open the plugin settings: keys, translation position and more")))
 			.OnClicked_Lambda([this] { OpenSettings(); return FReply::Handled(); })
 		];
 }
@@ -461,7 +470,7 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeHowBar()
 			.IsEnabled_Lambda([this] { return !IsWorking(); })
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 6.f, 0.f)
 			[
-				SNew(STextBlock).Text(PickText(TEXT("翻译成 | Translate to")))
+				SNew(STextBlock).Text(LiveText(TEXT("翻译成 | Translate to")))
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 16.f, 0.f)
 			[
@@ -474,7 +483,7 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeHowBar()
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 6.f, 0.f)
 			[
-				SNew(STextBlock).Text(PickText(TEXT("翻译服务 | Service")))
+				SNew(STextBlock).Text(LiveText(TEXT("翻译服务 | Service")))
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 16.f, 0.f)
 			[
@@ -489,14 +498,14 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeHowBar()
 			[
 				SNew(SCheckBox)
 				.Visibility_Lambda([] { return IsFreeService(GetDefault<ULanguageOneSettings>()->TranslateProvider) ? EVisibility::Visible : EVisibility::Collapsed; })
-				.ToolTipText(PickText(TEXT("一个免费服务失败时，自动换下一个免费服务再试 | When a free service fails, try the next free one")))
+				.ToolTipText(LiveText(TEXT("一个免费服务失败时，自动换下一个免费服务再试 | When a free service fails, try the next free one")))
 				.IsChecked_Lambda([] { return GetDefault<ULanguageOneSettings>()->bEnableAutoFallback ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
 				.OnCheckStateChanged_Lambda([](ECheckBoxState State)
 				{
 					ChangeSettings([State](ULanguageOneSettings& Settings) { Settings.bEnableAutoFallback = State == ECheckBoxState::Checked; });
 				})
 				[
-					SNew(STextBlock).Text(PickText(TEXT("失败时自动换线 | Fall back when it fails")))
+					SNew(STextBlock).Text(LiveText(TEXT("失败时自动换线 | Fall back when it fails")))
 				]
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f)
@@ -513,7 +522,7 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeHowBar()
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
 					SNew(SHyperlink)
-					.Text(PickText(TEXT("去设置 | Open Settings")))
+					.Text(LiveText(TEXT("去设置 | Open Settings")))
 					.OnNavigate_Lambda([this] { OpenSettings(); })
 				]
 			]
@@ -575,15 +584,15 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeStatusBar()
 				.ColorAndOpacity(this, &SAssetTranslationPanel::GetHeadlineColor)
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4.f, 0.f)
-			[ MakeStateToggle(EAssetRowState::Done, PickText(TEXT("成功 | Succeeded")), ColorGood) ]
+			[ MakeStateToggle(EAssetRowState::Done, LiveText(TEXT("成功 | Succeeded")), ColorGood) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4.f, 0.f)
-			[ MakeStateToggle(EAssetRowState::Failed, PickText(TEXT("失败 | Failed")), ColorError) ]
+			[ MakeStateToggle(EAssetRowState::Failed, LiveText(TEXT("失败 | Failed")), ColorError) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4.f, 0.f, 0.f, 0.f)
-			[ MakeStateToggle(EAssetRowState::Unsupported, PickText(TEXT("不支持 | Unsupported")), ColorIdle) ]
+			[ MakeStateToggle(EAssetRowState::Unsupported, LiveText(TEXT("不支持 | Unsupported")), ColorIdle) ]
 		];
 }
 
-TSharedRef<SWidget> SAssetTranslationPanel::MakeStateToggle(EAssetRowState State, const FText& Label, const FLinearColor& Color)
+TSharedRef<SWidget> SAssetTranslationPanel::MakeStateToggle(EAssetRowState State, const TAttribute<FText>& Label, const FLinearColor& Color)
 {
 	// Failed also counts the assets where only part of the text failed.
 	auto Count = [this, State]
@@ -597,7 +606,7 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeStateToggle(EAssetRowState State
 	return SNew(SCheckBox)
 		.Style(FAppStyle::Get(), "DetailsView.SectionButton")
 		.IsEnabled_Lambda([Count, IsActive] { return Count() > 0 || IsActive(); })
-		.ToolTipText(PickText(TEXT("只看这一类。再点一次显示全部 | Show only these. Click again to show everything")))
+		.ToolTipText(LiveText(TEXT("只看这一类。再点一次显示全部 | Show only these. Click again to show everything")))
 		.IsChecked_Lambda([IsActive] { return IsActive() ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
 		.OnCheckStateChanged_Lambda([this, State](ECheckBoxState CheckState)
 		{
@@ -612,7 +621,7 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeStateToggle(EAssetRowState State
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 2.f, 6.f, 2.f)
 			[
-				SNew(STextBlock).Text_Lambda([Label, Count] { return FText::Format(INVTEXT("{0} {1}"), Label, Count()); })
+				SNew(STextBlock).Text_Lambda([Label, Count] { return FText::Format(INVTEXT("{0} {1}"), Label.Get(), Count()); })
 			]
 		];
 }
@@ -623,7 +632,7 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeAssetList()
 		+ SVerticalBox::Slot().AutoHeight().Padding(8.f, 0.f, 8.f, 6.f)
 		[
 			SNew(SSearchBox)
-			.HintText(PickText(TEXT("搜索名称、类型或文件夹 | Search name, type or folder")))
+			.HintText(LiveText(TEXT("搜索名称、类型或文件夹 | Search name, type or folder")))
 			.OnTextChanged_Lambda([this](const FText& Text) { SearchText = Text.ToString(); RebuildVisibleRows(); })
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f).Padding(8.f, 0.f, 8.f, 4.f)
@@ -681,8 +690,8 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeEntryList()
 				.Visibility_Lambda([this] { return GetEntriesTitle().IsEmpty() ? EVisibility::Hidden : EVisibility::Visible; })
 				.Value_Lambda([this] { return bOnlyFailedEntries; })
 				.OnValueChanged_Lambda([this](bool bOnlyFailed) { bOnlyFailedEntries = bOnlyFailed; RebuildEntries(); })
-				+ SSegmentedControl<bool>::Slot(false).Text(PickText(TEXT("全部 | All")))
-				+ SSegmentedControl<bool>::Slot(true).Text(PickText(TEXT("只看失败 | Failed Only")))
+				+ SSegmentedControl<bool>::Slot(false).Text(LiveText(TEXT("全部 | All")))
+				+ SSegmentedControl<bool>::Slot(true).Text(LiveText(TEXT("只看失败 | Failed Only")))
 			]
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f).Padding(8.f, 0.f, 8.f, 4.f)
@@ -700,9 +709,9 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeEntryList()
 				(
 					SNew(SHeaderRow)
 					+ SHeaderRow::Column(ColumnStatus).FixedWidth(24.f).DefaultLabel(FText::GetEmpty())
-					+ SHeaderRow::Column(ColumnWhere).FillWidth(0.25f).DefaultLabel(PickText(TEXT("位置 | Where")))
-					+ SHeaderRow::Column(ColumnSource).FillWidth(0.375f).DefaultLabel(PickText(TEXT("原文 | Original")))
-					+ SHeaderRow::Column(ColumnResult).FillWidth(0.375f).DefaultLabel(PickText(TEXT("译文 / 失败原因 | Translation / Why It Failed")))
+					+ SHeaderRow::Column(ColumnWhere).FillWidth(0.25f).DefaultLabel(LiveText(TEXT("位置 | Where")))
+					+ SHeaderRow::Column(ColumnSource).FillWidth(0.375f).DefaultLabel(LiveText(TEXT("原文 | Original")))
+					+ SHeaderRow::Column(ColumnResult).FillWidth(0.375f).DefaultLabel(LiveText(TEXT("译文 / 失败原因 | Translation / Why It Failed")))
 				)
 			]
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -724,13 +733,13 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeEmptyState()
 		[
 			SNew(STextBlock)
 			.Font(FAppStyle::Get().GetFontStyle("NormalFontBold"))
-			.Text(PickText(TEXT("没有要翻译的资产 | No assets to translate")))
+			.Text(LiveText(TEXT("没有要翻译的资产 | No assets to translate")))
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 14.f, 0.f, 0.f)
 		[
 			SNew(SButton)
 			.ButtonStyle(FAppStyle::Get(), "PrimaryButton")
-			.Text(PickText(TEXT("添加内容浏览器里选中的资产 | Add Content Browser Selection")))
+			.Text(LiveText(TEXT("添加内容浏览器里选中的资产 | Add Content Browser Selection")))
 			.OnClicked_Lambda([this] { AddContentBrowserSelection(); return FReply::Handled(); })
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 12.f, 0.f, 0.f)
@@ -738,7 +747,7 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeEmptyState()
 			SNew(STextBlock)
 			.ColorAndOpacity(FSlateColor::UseSubduedForeground())
 			.Justification(ETextJustify::Center)
-			.Text(PickText(TEXT("也可以把资产从内容浏览器拖到这里。 | You can also drag assets here from the Content Browser.\n支持：字符串表、数据表、控件蓝图、蓝图 | Supported: String Table, Data Table, Widget Blueprint, Blueprint")))
+			.Text(LiveText(TEXT("也可以把资产从内容浏览器拖到这里。 | You can also drag assets here from the Content Browser.\n支持：字符串表、数据表、控件蓝图、蓝图 | Supported: String Table, Data Table, Widget Blueprint, Blueprint")))
 		];
 }
 
@@ -787,13 +796,13 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeBanner()
 				SNew(SButton)
 				.Visibility_Lambda([this] { return GetBanner() == EBanner::AllFailed ? EVisibility::Collapsed : EVisibility::Visible; })
 				.Text_Lambda([this] { return GetBanner() == EBanner::SaveIncomplete ? PickText(TEXT("再试一次 | Try Again")) : PickText(TEXT("保存这些资产 | Save These Assets")); })
-				.ToolTipText(PickText(TEXT("保存这次改过的资产，需要时会先签出 | Save the assets changed here, checking them out first when needed")))
+				.ToolTipText(LiveText(TEXT("保存这次改过的资产，需要时会先签出 | Save the assets changed here, checking them out first when needed")))
 				.OnClicked_Lambda([this] { SaveModifiedAssets(); return FReply::Handled(); })
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
 				SNew(SButton)
-				.Text(PickText(TEXT("知道了 | Dismiss")))
+				.Text(LiveText(TEXT("知道了 | Dismiss")))
 				.OnClicked_Lambda([this] { bBannerDismissed = true; return FReply::Handled(); })
 			]
 		];
@@ -827,13 +836,13 @@ TSharedRef<SWidget> SAssetTranslationPanel::MakeFooter()
 			.OnGetMenuContent(this, &SAssetTranslationPanel::MakeMoreMenu)
 			.ButtonContent()
 			[
-				SNew(STextBlock).Text(PickText(TEXT("更多 | More")))
+				SNew(STextBlock).Text(LiveText(TEXT("更多 | More")))
 			]
 		]
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 8.f, 0.f, 8.f)
 		[
 			SNew(SButton)
-			.Text(PickText(TEXT("还原 | Restore")))
+			.Text(LiveText(TEXT("还原 | Restore")))
 			.ToolTipText_Lambda([WhyNot]
 			{
 				const FText Reason = WhyNot();
@@ -1072,6 +1081,22 @@ void SAssetTranslationPanel::AddAssets(const TArray<FAssetData>& Assets)
 	// Translatable assets first, the rest greyed out at the bottom.
 	Rows.StableSort([](const FRowPtr& A, const FRowPtr& B) { return A->bSupported && !B->bSupported; });
 	RebuildVisibleRows();
+}
+
+void SAssetTranslationPanel::OnCultureChanged()
+{
+	for (const FRowPtr& Row : Rows)
+	{
+		Row->TypeName = AssetTypeName(Row->Asset);
+	}
+	if (ListView.IsValid())
+	{
+		ListView->RebuildList();
+	}
+	if (EntryListView.IsValid())
+	{
+		EntryListView->RebuildList();
+	}
 }
 
 void SAssetTranslationPanel::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)

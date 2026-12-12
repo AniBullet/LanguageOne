@@ -10,6 +10,8 @@
 
 #include "LanguageOneSettings.h"
 #include "LanguageOneCompatibility.h"
+#include "LanguageOneText.h"
+#include "UObject/UnrealType.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -124,4 +126,55 @@ bool ULanguageOneSettings::MoveSettingsOutOfProjectConfig(FString& OutProjectIni
 	LanguageOneConfigHelper::MarkDirty(IniFilename);
 	GConfig->Flush(false, IniFilename);
 	return true;
+}
+
+namespace
+{
+	// 第一次看到的双语原文，之后每次切换语言都从它重新挑。
+	TMap<FString, FString>& BilingualOriginals()
+	{
+		static TMap<FString, FString> Originals;
+		return Originals;
+	}
+
+	void PickMetaData(const FString& Id, const FString& Current, TFunctionRef<void(const FString&)> Set)
+	{
+		const FString* Original = BilingualOriginals().Find(Id);
+		if (!Original)
+		{
+			if (!Current.Contains(TEXT(" | ")))
+			{
+				return;
+			}
+			Original = &BilingualOriginals().Add(Id, Current);
+		}
+		Set(LanguageOneText::Pick(*Original));
+	}
+}
+
+void ULanguageOneSettings::ApplyEditorLanguage()
+{
+#if WITH_METADATA
+	static const FName Keys[] = { FName(TEXT("DisplayName")), FName(TEXT("ToolTip")), FName(TEXT("Category")) };
+	for (TFieldIterator<FProperty> It(StaticClass()); It; ++It)
+	{
+		FProperty* Property = *It;
+		for (const FName& Key : Keys)
+		{
+			PickMetaData(Property->GetName() + TEXT(".") + Key.ToString(), Property->GetMetaData(Key),
+				[Property, &Key](const FString& Value) { Property->SetMetaData(Key, *Value); });
+		}
+	}
+
+	const UEnum* Enums[] = { StaticEnum<ETranslateTargetLanguage>(), StaticEnum<ETranslateProvider>(), StaticEnum<EEditorLanguage>() };
+	for (const UEnum* Enum : Enums)
+	{
+		// The last entry is the generated _MAX.
+		for (int32 Index = 0; Index < Enum->NumEnums() - 1; ++Index)
+		{
+			PickMetaData(Enum->GetName() + TEXT(".") + FString::FromInt(Index), Enum->GetMetaData(TEXT("DisplayName"), Index),
+				[Enum, Index](const FString& Value) { Enum->SetMetaData(TEXT("DisplayName"), *Value, Index); });
+		}
+	}
+#endif
 }

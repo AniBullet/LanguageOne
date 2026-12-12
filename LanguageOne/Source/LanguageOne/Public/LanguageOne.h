@@ -23,6 +23,7 @@ private:
 
 	void RegisterMenus();
 	void MoveSettingsOutOfProjectConfig();
+	void RegisterSettingsSection();
 	void RegisterContentBrowserExtensions();
 	void TranslateSelectedNodes();
 	void TranslateCurrentAsset();
@@ -37,6 +38,7 @@ private:
 	TSharedPtr<class FUICommandList> PluginCommands;
 	TSharedPtr<class FLanguageOneInputProcessor> InputProcessor;
 	FDelegateHandle FreeServiceSwitchedHandle;
+	FDelegateHandle CultureChangedHandle;
 	
 	// 存储已翻译节点的原始注释，用于还原
 	TMap<TWeakObjectPtr<UEdGraphNode>, FString> OriginalComments;

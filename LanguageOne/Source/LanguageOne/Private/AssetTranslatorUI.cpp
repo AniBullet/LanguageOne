@@ -38,7 +38,7 @@ namespace
 		OpenPanel() = Panel;
 		return SNew(SDockTab)
 			.TabRole(ETabRole::NomadTab)
-			.Label(PickText(TEXT("资产翻译 | Asset Translation")))
+			.Label(LanguageOneText::LiveText(TEXT("资产翻译 | Asset Translation")))
 			[
 				Panel
 			];
@@ -60,17 +60,41 @@ namespace
 	}
 }
 
+namespace
+{
+	FDelegateHandle CultureChangedHandle;
+	// Owned by the global tab manager; valid from RegisterTab until UnregisterTab.
+	FTabSpawnerEntry* RegisteredSpawner = nullptr;
+
+	// The Tools menu entry takes a fixed name, so set it again after a language switch.
+	void SetSpawnerTexts(FTabSpawnerEntry& Spawner)
+	{
+		Spawner
+			.SetDisplayName(PickText(TEXT("资产翻译 | Asset Translation")))
+			.SetTooltipText(PickText(TEXT("批量翻译 String Table、Data Table、Widget 蓝图和蓝图里的文本 | Translate the text in String Tables, Data Tables, Widget Blueprints and Blueprints")));
+	}
+}
+
 void FAssetTranslatorUI::RegisterTab()
 {
-	FGlobalTabmanager::Get()->RegisterNomadTabSpawner(AssetTranslationTabId, FOnSpawnTab::CreateStatic(&SpawnAssetTranslationTab))
-		.SetDisplayName(PickText(TEXT("资产翻译 | Asset Translation")))
-		.SetTooltipText(PickText(TEXT("批量翻译 String Table、Data Table、Widget 蓝图和蓝图里的文本 | Translate the text in String Tables, Data Tables, Widget Blueprints and Blueprints")))
-		.SetIcon(FSlateIcon(FLanguageOneStyle::GetStyleSetName(), "LanguageOne.TranslateCommentAction"))
+	FTabSpawnerEntry& Spawner = FGlobalTabmanager::Get()->RegisterNomadTabSpawner(AssetTranslationTabId, FOnSpawnTab::CreateStatic(&SpawnAssetTranslationTab));
+	SetSpawnerTexts(Spawner);
+	RegisteredSpawner = &Spawner;
+	CultureChangedHandle = FInternationalization::Get().OnCultureChanged().AddLambda([]()
+	{
+		if (RegisteredSpawner)
+		{
+			SetSpawnerTexts(*RegisteredSpawner);
+		}
+	});
+	Spawner.SetIcon(FSlateIcon(FLanguageOneStyle::GetStyleSetName(), "LanguageOne.TranslateCommentAction"))
 		.SetGroup(WorkspaceMenu::GetMenuStructure().GetToolsCategory());
 }
 
 void FAssetTranslatorUI::UnregisterTab()
 {
+	FInternationalization::Get().OnCultureChanged().Remove(CultureChangedHandle);
+	RegisteredSpawner = nullptr;
 	if (FSlateApplication::IsInitialized())
 	{
 		FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(AssetTranslationTabId);

@@ -82,7 +82,7 @@ public:
 	bool bEnableAutoFallback;
 
 	/** 百度 APP ID */
-	UPROPERTY(Config, EditAnywhere, Category = "翻译设置 | Translation Settings", meta = (DisplayName = "百度 APP ID", EditCondition = "TranslateProvider == ETranslateProvider::Baidu"))
+	UPROPERTY(Config, EditAnywhere, Category = "翻译设置 | Translation Settings", meta = (DisplayName = "百度 APP ID | Baidu APP ID", EditCondition = "TranslateProvider == ETranslateProvider::Baidu"))
 	FString BaiduAppId;
 
 	/** 百度密钥 */
@@ -127,5 +127,11 @@ public:
 	 * 返回 true 表示删掉了；OutError 非空表示发现了但没能删掉（比如文件只读）。
 	 */
 	static bool MoveSettingsOutOfProjectConfig(FString& OutProjectIniPath, FString& OutError);
+
+	/**
+	 * 设置页的名字、提示、分类和下拉选项写成 "中文 | English"，这里按编辑器语言只留一半（原文另存，切换语言后再调用一次即可）。
+	 * 分类里的 "|" 会被 UE 当成子分类分隔符，不处理的话每个分类都会套成两层。
+	 */
+	static void ApplyEditorLanguage();
 };
 

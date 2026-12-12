@@ -24,7 +24,7 @@ Unreal Engine Editor Language & Asset Translation Tool
 |:---|:---|:---:|
 | 语言切换 | 11 种语言双向切换 | <kbd>Alt</kbd> + <kbd>Q</kbd> |
 | 注释翻译 | 免费翻译蓝图注释 | <kbd>Alt</kbd> + <kbd>E</kbd> |
-| 资产翻译 | 翻译资产中的文本内容 | 右键菜单 |
+| 资产翻译 | 在面板里翻译资产中的文本，逐条查看结果 | 工具菜单 / 右键 |
 
 - **支持语言**：中文（简/繁）、英语、日语、韩语、德语、法语、西班牙语、俄语、葡萄牙语、意大利语
 - **翻译服务**：微软 Bing（推荐）· 腾讯交互翻译 · 谷歌翻译 · MyMemory · 百度 API · Google API。免费服务失败时自动换线，可在设置里关闭。
@@ -50,6 +50,8 @@ Unreal Engine Editor Language & Asset Translation Tool
 | 语言 B (Target) | 目标语言，如中文 |
 | 译文位置 | 译文显示在原文上方或下方 |
 
+设置（包括 API 密钥）只保存在你自己的 `Saved` 配置里，不会写进项目的 `Config`，也不会进版本控制。
+
 完整说明见 [翻译功能使用说明](docs/翻译功能使用说明.md)。
 
 ## 截图
@@ -67,7 +69,7 @@ Unreal Engine Editor Language & Asset Translation Tool
 <table>
 <tr>
 <td align="center" width="33%"><img src="Preview/3蓝图翻译.png" width="260" alt="蓝图翻译"><br><sub>蓝图翻译</sub></td>
-<td align="center" width="33%"><img src="Preview/4批量翻译.png" width="260" alt="批量翻译"><br><sub>批量翻译</sub></td>
+<td align="center" width="33%"><img src="Preview/4资产翻译面板.png" width="260" alt="资产翻译面板"><br><sub>资产翻译面板</sub></td>
 <td align="center" width="33%"><img src="Preview/5设置界面.png" width="260" alt="设置界面"><br><sub>设置界面</sub></td>
 </tr>
 </table>
@@ -75,12 +77,7 @@ Unreal Engine Editor Language & Asset Translation Tool
 
 ## 更新日志
 
-**v1.5**
-
-- **快捷键调整**：注释翻译快捷键从 <kbd>Ctrl</kbd> + <kbd>T</kbd> 改为 <kbd>Alt</kbd> + <kbd>E</kbd>，避免冲突
-- **问题修复**：修复蓝图中仅选中部分节点时仍翻译整张图表的问题
-
-完整记录见 [GitHub Releases](https://github.com/AniBullet/language-one/releases)。
+每个版本的改动见 [GitHub Releases](https://github.com/AniBullet/language-one/releases)，或使用指南末尾的版本历史。
 
 ## 参与贡献
 
@@ -95,7 +92,7 @@ Switch the Unreal Editor language in one keystroke, and translate blueprint comm
 |:---|:---|:---:|
 | Language Switch | Toggle between 11 languages | <kbd>Alt</kbd> + <kbd>Q</kbd> |
 | Comment Translation | Free blueprint comment translation | <kbd>Alt</kbd> + <kbd>E</kbd> |
-| Asset Translation | Translate text content in assets | Context menu |
+| Asset Translation | Translate asset text in a panel and review each result | Tools menu / right-click |
 
 - **Languages**: Chinese (Simplified / Traditional), English, Japanese, Korean, German, French, Spanish, Russian, Portuguese, Italian
 - **Translation services**: Microsoft Bing (recommended) · Tencent TranSmart · Google Translate · MyMemory · Baidu API · Google API. Free services fall back automatically; the setting can be turned off.
@@ -117,10 +114,7 @@ Switch the Unreal Editor language in one keystroke, and translate blueprint comm
 - **Language B (Target)**: target language, e.g. Chinese
 - **Position**: show the translation above or below the original
 
-**Latest v1.5**
-
-- **Shortcut update**: comment translation shortcut changed from <kbd>Ctrl</kbd> + <kbd>T</kbd> to <kbd>Alt</kbd> + <kbd>E</kbd> to avoid conflicts
-- **Bug fix**: translating selected blueprint nodes no longer translates the entire graph
+Settings, API keys included, are saved only in your own `Saved` config, never in the project's `Config` or source control.
 
 See the [Full Guide](docs/TRANSLATION_GUIDE.md) and [GitHub Releases](https://github.com/AniBullet/language-one/releases) for details.
 

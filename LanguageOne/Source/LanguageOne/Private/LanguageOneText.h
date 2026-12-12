@@ -51,4 +51,10 @@ namespace LanguageOneText
 	{
 		return FText::FromString(Pick(Bilingual));
 	}
+
+	/** For a label that stays on screen: picked again whenever it is drawn, so it follows a language switch. */
+	inline TAttribute<FText> LiveText(const FString& Bilingual)
+	{
+		return TAttribute<FText>::CreateLambda([Bilingual]() { return PickText(Bilingual); });
+	}
 }

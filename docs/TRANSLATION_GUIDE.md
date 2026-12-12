@@ -307,7 +307,8 @@ Restore never translates: entries without a translation are left as they are
 
 **🔧 Improved**
 - Settings, API keys included, are saved only in your own Saved config, never in the project's Config; settings written there by older versions are moved out at startup with a notice
-- Interface text follows the editor language and shows one language only
+- Interface text follows the editor language and shows one language only; after switching with Alt+Q, the Asset Translation panel and the plugin settings page follow right away
+- Plugin settings categories are no longer split into a Chinese and an English level
 
 **🐛 Fixed**
 - Widget Blueprint translation used to report success without writing any text; it now writes the translations

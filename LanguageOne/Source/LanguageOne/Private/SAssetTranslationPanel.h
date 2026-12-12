@@ -65,6 +65,7 @@ public:
 	SLATE_BEGIN_ARGS(SAssetTranslationPanel) {}
 	SLATE_END_ARGS()
 
+	virtual ~SAssetTranslationPanel();
 	void Construct(const FArguments& InArgs);
 
 	/** Replaces the list, unless a translation is still running. */
@@ -93,7 +94,7 @@ private:
 	TSharedRef<SWidget> MakeLanguageMenu();
 	TSharedRef<SWidget> MakeProviderMenu();
 	TSharedRef<SWidget> MakeStatusBar();
-	TSharedRef<SWidget> MakeStateToggle(EAssetRowState State, const FText& Label, const FLinearColor& Color);
+	TSharedRef<SWidget> MakeStateToggle(EAssetRowState State, const TAttribute<FText>& Label, const FLinearColor& Color);
 	TSharedRef<SWidget> MakeAssetList();
 	TSharedRef<SWidget> MakeEntryList();
 	TSharedRef<SWidget> MakeEmptyState();
@@ -149,6 +150,8 @@ private:
 
 	TArray<FEntryPtr> Entries;
 	TSharedPtr<SListView<FEntryPtr>> EntryListView;
+	FDelegateHandle CultureChangedHandle;
+	void OnCultureChanged();
 	bool bOnlyFailedEntries = false;
 
 	EAssetTranslationOp LastRunOp = EAssetTranslationOp::None;

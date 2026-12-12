@@ -141,15 +141,9 @@ void FLanguageOneModule::StartupModule()
 		UE_LOG(LogTemp, Log, TEXT("LanguageOne commands registered to LevelEditor for menus"));
 	}
 
-	// Register settings
-	if (ISettingsModule* SettingsModule = FModuleManager::GetModulePtr<ISettingsModule>("Settings"))
-	{
-		SettingsModule->RegisterSettings("Editor", "Plugins", "LanguageOne",
-			LOCTEXT("LanguageOneSettingsName", "LanguageOne"),
-			LOCTEXT("LanguageOneSettingsDescription", "Configure LanguageOne plugin settings"),
-			GetMutableDefault<ULanguageOneSettings>()
-		);
-	}
+	// 设置页按编辑器语言显示，切换语言后重新挑一遍
+	RegisterSettingsSection();
+	CultureChangedHandle = FInternationalization::Get().OnCultureChanged().AddRaw(this, &FLanguageOneModule::RegisterSettingsSection);
 
 	MoveSettingsOutOfProjectConfig();
 
@@ -220,8 +214,26 @@ void FLanguageOneModule::MoveSettingsOutOfProjectConfig()
 	FCoreDelegates::OnPostEngineInit.AddLambda(Show);
 }
 
+void FLanguageOneModule::RegisterSettingsSection()
+{
+	ULanguageOneSettings::ApplyEditorLanguage();
+	GetMutableDefault<ULanguageOneSettings>()->CurrentEditorLanguage = FInternationalization::Get().GetCurrentCulture()->GetName();
+	// The engine keeps an existing section for the same object, so its description only changes after unregistering.
+	if (ISettingsModule* SettingsModule = FModuleManager::GetModulePtr<ISettingsModule>("Settings"))
+	{
+		SettingsModule->UnregisterSettings("Editor", "Plugins", "LanguageOne");
+		SettingsModule->RegisterSettings("Editor", "Plugins", "LanguageOne",
+			LOCTEXT("LanguageOneSettingsName", "LanguageOne"),
+			LanguageOneText::PickText(TEXT("切换编辑器语言、翻译服务和译文显示方式 | Editor language switching, translation service and how translations are shown")),
+			GetMutableDefault<ULanguageOneSettings>()
+		);
+	}
+}
+
 void FLanguageOneModule::ShutdownModule()
 {
+	FInternationalization::Get().OnCultureChanged().Remove(CultureChangedHandle);
+
 	// This function may be called during shutdown to clean up your module.  For modules that support dynamic reloading,
 	// we call this function before unloading the module.
 
